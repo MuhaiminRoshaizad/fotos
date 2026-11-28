@@ -1,92 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:photo_manager/photo_manager.dart';
 
 import '../../../core/format/natural_sort.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/media_sort.dart';
 import '../../../core/storage/preferences.dart';
-
-enum AlbumSortBy {
-  taken('Date taken'),
-  name('Name'),
-  length('Length');
-
-  const AlbumSortBy(this.label);
-  final String label;
-
-  /// Labels for the two directions, first being the default.
-  (String, String) get directions => switch (this) {
-    AlbumSortBy.taken => ('Newest first', 'Oldest first'),
-    AlbumSortBy.name => ('A to Z', 'Z to A'),
-    AlbumSortBy.length => ('Longest first', 'Shortest first'),
-  };
-}
-
-class AlbumSort {
-  const AlbumSort(
-    this.by, {
-    this.reversed = false,
-    this.favouritesFirst = false,
-  });
-
-  final AlbumSortBy by;
-
-  /// False means the first of [AlbumSortBy.directions].
-  final bool reversed;
-
-  /// Favourites come before everything else, each part in this order, the
-  /// way a pinned album sits at the top of the Albums tab.
-  final bool favouritesFirst;
-
-  static const AlbumSort standard = AlbumSort(AlbumSortBy.taken);
-
-  bool get groupsByDate => by == AlbumSortBy.taken;
-
-  String encode() =>
-      '${by.name}:${reversed ? 1 : 0}${favouritesFirst ? ':f' : ''}';
-
-  static AlbumSort decode(String s) {
-    final List<String> p = s.split(':');
-    final AlbumSortBy by = AlbumSortBy.values.firstWhere(
-      (AlbumSortBy b) => b.name == p.first,
-      orElse: () => AlbumSortBy.taken,
-    );
-    return AlbumSort(
-      by,
-      reversed: p.length > 1 && p[1] == '1',
-      favouritesFirst: p.length > 2 && p[2] == 'f',
-    );
-  }
-
-  /// [items] arrive newest first by date taken.
-  List<AssetEntity> apply(List<AssetEntity> items) {
-    final List<AssetEntity> sorted = _order(items);
-    if (!favouritesFirst) return sorted;
-    return <AssetEntity>[
-      ...sorted.where((AssetEntity e) => e.isFavorite),
-      ...sorted.where((AssetEntity e) => !e.isFavorite),
-    ];
-  }
-
-  List<AssetEntity> _order(List<AssetEntity> items) {
-    final List<AssetEntity> out = List<AssetEntity>.of(items);
-    switch (by) {
-      case AlbumSortBy.taken:
-        break;
-      case AlbumSortBy.name:
-        out.sort(
-          (AssetEntity a, AssetEntity b) =>
-              naturalCompare(a.title ?? '', b.title ?? ''),
-        );
-      case AlbumSortBy.length:
-        out.sort(
-          (AssetEntity a, AssetEntity b) => b.duration.compareTo(a.duration),
-        );
-    }
-    return reversed ? out.reversed.toList() : out;
-  }
-}
 
 enum AlbumsOrderBy {
   recent('Most recent photo'),
@@ -158,25 +77,25 @@ class AlbumPrefs {
   const AlbumPrefs({
     this.pinned = const <String>[],
     this.covers = const <String, String>{},
-    this.sorts = const <String, AlbumSort>{},
-    this.defaultSort = AlbumSort.standard,
+    this.sorts = const <String, MediaSort>{},
+    this.defaultSort = MediaSort.standard,
     this.order = AlbumsOrder.standard,
   });
 
   final List<String> pinned;
   final Map<String, String> covers;
-  final Map<String, AlbumSort> sorts;
+  final Map<String, MediaSort> sorts;
 
   /// The sort of every album not given its own, new albums included.
-  final AlbumSort defaultSort;
+  final MediaSort defaultSort;
 
   final AlbumsOrder order;
 
   AlbumPrefs copyWith({
     List<String>? pinned,
     Map<String, String>? covers,
-    Map<String, AlbumSort>? sorts,
-    AlbumSort? defaultSort,
+    Map<String, MediaSort>? sorts,
+    MediaSort? defaultSort,
     AlbumsOrder? order,
   }) => AlbumPrefs(
     pinned: pinned ?? this.pinned,
@@ -186,7 +105,7 @@ class AlbumPrefs {
     order: order ?? this.order,
   );
 
-  AlbumSort sortFor(String albumId) => sorts[albumId] ?? defaultSort;
+  MediaSort sortFor(String albumId) => sorts[albumId] ?? defaultSort;
 }
 
 class AlbumPrefsNotifier extends AsyncNotifier<AlbumPrefs> {
@@ -206,15 +125,15 @@ class AlbumPrefsNotifier extends AsyncNotifier<AlbumPrefs> {
           .toList(),
       covers: (m['covers'] as Map<String, Object?>? ?? <String, Object?>{})
           .cast<String, String>(),
-      sorts: <String, AlbumSort>{
+      sorts: <String, MediaSort>{
         for (final MapEntry<String, Object?> e
             in (m['sorts'] as Map<String, Object?>? ?? <String, Object?>{})
                 .entries)
-          e.key: AlbumSort.decode(e.value! as String),
+          e.key: MediaSort.decode(e.value! as String),
       },
       defaultSort: m['defaultSort'] == null
-          ? AlbumSort.standard
-          : AlbumSort.decode(m['defaultSort']! as String),
+          ? MediaSort.standard
+          : MediaSort.decode(m['defaultSort']! as String),
       order: m['order'] == null
           ? AlbumsOrder.standard
           : AlbumsOrder.decode(m['order']! as String),
@@ -231,7 +150,7 @@ class AlbumPrefsNotifier extends AsyncNotifier<AlbumPrefs> {
             'pinned': p.pinned,
             'covers': p.covers,
             'sorts': <String, String>{
-              for (final MapEntry<String, AlbumSort> e in p.sorts.entries)
+              for (final MapEntry<String, MediaSort> e in p.sorts.entries)
                 e.key: e.value.encode(),
             },
             'defaultSort': p.defaultSort.encode(),
@@ -276,10 +195,10 @@ class AlbumPrefsNotifier extends AsyncNotifier<AlbumPrefs> {
     );
   }
 
-  Future<void> setSort(String albumId, AlbumSort sort) {
+  Future<void> setSort(String albumId, MediaSort sort) {
     final AlbumPrefs p = _now;
     return _save(
-      p.copyWith(sorts: <String, AlbumSort>{...p.sorts, albumId: sort}),
+      p.copyWith(sorts: <String, MediaSort>{...p.sorts, albumId: sort}),
     );
   }
 
@@ -308,13 +227,13 @@ class AlbumPrefsNotifier extends AsyncNotifier<AlbumPrefs> {
 
   /// Makes [sort] the default and lets [albumId] follow it, dropping the
   /// album's own sort.
-  Future<void> setSortForAll(String albumId, AlbumSort sort) {
+  Future<void> setSortForAll(String albumId, MediaSort sort) {
     final AlbumPrefs p = _now;
     return _save(
       p.copyWith(
         defaultSort: sort,
-        sorts: <String, AlbumSort>{
-          for (final MapEntry<String, AlbumSort> e in p.sorts.entries)
+        sorts: <String, MediaSort>{
+          for (final MapEntry<String, MediaSort> e in p.sorts.entries)
             if (e.key != albumId) e.key: e.value,
         },
       ),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fotos/core/media/media_sort.dart';
 import 'package:fotos/core/media/media_providers.dart';
 import 'package:fotos/core/media/media_repository.dart';
 import 'package:fotos/core/media/media_tile.dart';
@@ -129,14 +130,14 @@ void main() {
         .read(albumPrefsProvider.notifier)
         .setSort(
           'a',
-          const AlbumSort(AlbumSortBy.taken, favouritesFirst: true),
+          const MediaSort(MediaSortBy.taken, favouritesFirst: true),
         );
     await tester.pumpAndSettle();
     expect(_tiles(tester), <String>['n2', 'o1', 'n1', 'o2']);
 
     await providers
         .read(albumPrefsProvider.notifier)
-        .setSort('a', AlbumSort.standard);
+        .setSort('a', MediaSort.standard);
     await tester.pumpAndSettle();
     expect(_tiles(tester), <String>['n1', 'n2', 'o1', 'o2']);
     expect(find.text('Favourites'), findsNothing);

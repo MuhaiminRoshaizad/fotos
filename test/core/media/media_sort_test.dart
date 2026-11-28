@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:fotos/features/albums/data/album_prefs.dart';
+import 'package:fotos/core/media/media_sort.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 AssetEntity _a(String id, String title, int seconds) => AssetEntity(
@@ -18,12 +18,12 @@ void main() {
     _a('3', 'cake.mp4', 5),
   ];
 
-  List<String> ids(AlbumSort s) =>
+  List<String> ids(MediaSort s) =>
       s.apply(newestFirst).map((AssetEntity e) => e.id).toList();
 
   test('date taken keeps the library order, or reverses it', () {
-    expect(ids(AlbumSort.standard), <String>['1', '2', '3']);
-    expect(ids(const AlbumSort(AlbumSortBy.taken, reversed: true)), <String>[
+    expect(ids(MediaSort.standard), <String>['1', '2', '3']);
+    expect(ids(const MediaSort(MediaSortBy.taken, reversed: true)), <String>[
       '3',
       '2',
       '1',
@@ -31,7 +31,7 @@ void main() {
   });
 
   test('name sorts A to Z ignoring case', () {
-    expect(ids(const AlbumSort(AlbumSortBy.name)), <String>['2', '1', '3']);
+    expect(ids(const MediaSort(MediaSortBy.name)), <String>['2', '1', '3']);
   });
 
   test('name sorts page numbers naturally, not as text', () {
@@ -40,27 +40,27 @@ void main() {
       _a('p2', '2.jpg', 1),
       _a('p1', '1.jpg', 1),
     ];
-    final List<String> order = const AlbumSort(
-      AlbumSortBy.name,
+    final List<String> order = const MediaSort(
+      MediaSortBy.name,
     ).apply(pages).map((AssetEntity e) => e.id).toList();
     expect(order, <String>['p1', 'p2', 'p10']);
   });
 
   test('length sorts longest first by default', () {
-    expect(ids(const AlbumSort(AlbumSortBy.length)), <String>['2', '1', '3']);
+    expect(ids(const MediaSort(MediaSortBy.length)), <String>['2', '1', '3']);
   });
 
   test('encode and decode round-trip, unknown values fall back', () {
-    const AlbumSort s = AlbumSort(AlbumSortBy.name, reversed: true);
-    final AlbumSort back = AlbumSort.decode(s.encode());
-    expect(back.by, AlbumSortBy.name);
+    const MediaSort s = MediaSort(MediaSortBy.name, reversed: true);
+    final MediaSort back = MediaSort.decode(s.encode());
+    expect(back.by, MediaSortBy.name);
     expect(back.reversed, isTrue);
-    expect(AlbumSort.decode('nonsense').by, AlbumSortBy.taken);
+    expect(MediaSort.decode('nonsense').by, MediaSortBy.taken);
   });
 
   test('only date order groups by date', () {
-    expect(AlbumSort.standard.groupsByDate, isTrue);
-    expect(const AlbumSort(AlbumSortBy.name).groupsByDate, isFalse);
+    expect(MediaSort.standard.groupsByDate, isTrue);
+    expect(const MediaSort(MediaSortBy.name).groupsByDate, isFalse);
   });
 
   group('favourites first', () {
@@ -80,19 +80,19 @@ void main() {
       f('3', 'cake.mp4', 5),
       f('4', 'dog.mp4', 60, fav: true),
     ];
-    List<String> order(AlbumSort s) =>
+    List<String> order(MediaSort s) =>
         s.apply(mixed).map((AssetEntity e) => e.id).toList();
 
     test('puts favourites at the top, each part in the album order', () {
-      const AlbumSort byDate = AlbumSort(
-        AlbumSortBy.taken,
+      const MediaSort byDate = MediaSort(
+        MediaSortBy.taken,
         favouritesFirst: true,
       );
       expect(order(byDate), <String>['2', '4', '1', '3']);
       expect(
         order(
-          const AlbumSort(
-            AlbumSortBy.taken,
+          const MediaSort(
+            MediaSortBy.taken,
             reversed: true,
             favouritesFirst: true,
           ),
@@ -100,31 +100,31 @@ void main() {
         <String>['4', '2', '3', '1'],
       );
       expect(
-        order(const AlbumSort(AlbumSortBy.name, favouritesFirst: true)),
+        order(const MediaSort(MediaSortBy.name, favouritesFirst: true)),
         <String>['2', '4', '1', '3'],
       );
       expect(
-        order(const AlbumSort(AlbumSortBy.length, favouritesFirst: true)),
+        order(const MediaSort(MediaSortBy.length, favouritesFirst: true)),
         <String>['2', '4', '1', '3'],
       );
     });
 
     test('off, favourites stay where the order puts them', () {
-      expect(order(AlbumSort.standard), <String>['1', '2', '3', '4']);
+      expect(order(MediaSort.standard), <String>['1', '2', '3', '4']);
     });
 
     test('is saved, and a sort saved before it existed reads as off', () {
-      const AlbumSort s = AlbumSort(
-        AlbumSortBy.length,
+      const MediaSort s = MediaSort(
+        MediaSortBy.length,
         reversed: true,
         favouritesFirst: true,
       );
-      final AlbumSort back = AlbumSort.decode(s.encode());
-      expect(back.by, AlbumSortBy.length);
+      final MediaSort back = MediaSort.decode(s.encode());
+      expect(back.by, MediaSortBy.length);
       expect(back.reversed, isTrue);
       expect(back.favouritesFirst, isTrue);
-      expect(AlbumSort.decode('name:1').favouritesFirst, isFalse);
-      expect(const AlbumSort(AlbumSortBy.name).encode(), 'name:0');
+      expect(MediaSort.decode('name:1').favouritesFirst, isFalse);
+      expect(const MediaSort(MediaSortBy.name).encode(), 'name:0');
     });
   });
 }

@@ -11,6 +11,7 @@ import '../../../core/media/grouping.dart';
 import '../../../core/media/media_grid.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/media_sort.dart';
 import '../../../core/media/selection_actions.dart';
 import '../../../core/selection/selection.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -31,7 +32,7 @@ class AlbumScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final Album? album = ref.watch(albumProvider(albumId)).value;
-    final AlbumSort sort =
+    final MediaSort sort =
         (ref.watch(albumPrefsProvider).value ?? const AlbumPrefs()).sortFor(
           albumId,
         );
@@ -45,7 +46,7 @@ class AlbumScreen extends ConsumerWidget {
       items: items,
       grouped: sort.groupsByDate,
       favouritesFirst: sort.favouritesFirst,
-      orderLabel: _orderLabel(sort.by),
+      orderLabel: sortHandleLabel(sort.by),
       onRetry: () => ref.invalidate(albumItemsProvider(albumId)),
       emptyTitle: 'This album is empty',
       emptyMessage: 'Its folder no longer holds any photos or videos.',
@@ -426,28 +427,3 @@ class _ShownSwitch extends StatelessWidget {
     ),
   );
 }
-
-/// What an album's scroll handle says when it is sorted by name (how far
-/// in, as a comic's pages are named 001.jpg on) or by length (the video's
-/// length, marked in bands). Sorted by date it shows the date instead.
-HandleLabel Function(AssetEntity item, int index, int count)? _orderLabel(
-  AlbumSortBy by,
-) => switch (by) {
-  AlbumSortBy.taken => null,
-  AlbumSortBy.name => (AssetEntity item, int index, int count) => HandleLabel(
-    '${index + 1}',
-    secondary: 'of $count',
-  ),
-  AlbumSortBy.length =>
-    (AssetEntity item, int index, int count) => item.type == AssetType.video
-        ? HandleLabel(
-            Fmt.duration(Duration(seconds: item.duration)),
-            secondary: 'long',
-            mark: switch (item.duration) {
-              >= 600 => 'Over 10 min',
-              >= 60 => '1 to 10 min',
-              _ => 'Under 1 min',
-            },
-          )
-        : const HandleLabel('Photo', mark: 'Photos'),
-};

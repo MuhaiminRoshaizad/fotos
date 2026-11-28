@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:photo_manager/photo_manager.dart';
 import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 
+import '../../../core/media/media_sort.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/media/media_actions.dart';
 import '../../../core/media/media_providers.dart';
@@ -356,16 +357,16 @@ Future<void> showSortSheet(
   WidgetRef ref,
   Album album,
 ) async {
-  final AlbumSort current =
+  final MediaSort current =
       (ref.read(albumPrefsProvider).value ?? const AlbumPrefs()).sortFor(
         album.id,
       );
   final SortPick? next = await pickSort(
     context,
     title: 'Sort',
-    labels: <String>[for (final AlbumSortBy b in AlbumSortBy.values) b.label],
+    labels: <String>[for (final MediaSortBy b in MediaSortBy.values) b.label],
     directions: <(String, String)>[
-      for (final AlbumSortBy b in AlbumSortBy.values) b.directions,
+      for (final MediaSortBy b in MediaSortBy.values) b.directions,
     ],
     by: current.by.index,
     reversed: current.reversed,
@@ -377,8 +378,8 @@ Future<void> showSortSheet(
     forAllLabel: 'Use for all albums',
   );
   if (next == null) return;
-  final AlbumSort sort = AlbumSort(
-    AlbumSortBy.values[next.by],
+  final MediaSort sort = MediaSort(
+    MediaSortBy.values[next.by],
     reversed: next.reversed,
     favouritesFirst: next.option,
   );

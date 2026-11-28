@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fotos/core/media/media_sort.dart';
 import 'package:fotos/core/theme/app_theme.dart';
 import 'package:fotos/core/widgets/sort_sheet.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
@@ -13,8 +14,8 @@ void main() {
       'ones included, and survives a restart', () async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
-    const AlbumSort byName = AlbumSort(AlbumSortBy.name);
-    const AlbumSort longest = AlbumSort(AlbumSortBy.length);
+    const MediaSort byName = MediaSort(MediaSortBy.name);
+    const MediaSort longest = MediaSort(MediaSortBy.length);
     final ProviderContainer c = ProviderContainer();
     await c.read(albumPrefsProvider.future);
     final AlbumPrefsNotifier prefs = c.read(albumPrefsProvider.notifier);
@@ -25,17 +26,17 @@ void main() {
 
     AlbumPrefs p = c.read(albumPrefsProvider).value!;
     // A comic extracted later has no sort of its own: it reads by name.
-    expect(p.sortFor('comic-2').by, AlbumSortBy.name);
+    expect(p.sortFor('comic-2').by, MediaSortBy.name);
     // The album it was set from now follows the default too.
-    expect(p.sortFor('comic-1').by, AlbumSortBy.name);
+    expect(p.sortFor('comic-1').by, MediaSortBy.name);
     // An album given its own order keeps it.
-    expect(p.sortFor('camera').by, AlbumSortBy.length);
+    expect(p.sortFor('camera').by, MediaSortBy.length);
     c.dispose();
 
     final ProviderContainer again = ProviderContainer();
     addTearDown(again.dispose);
     p = await again.read(albumPrefsProvider.future);
-    expect(p.sortFor('comic-3').by, AlbumSortBy.name);
+    expect(p.sortFor('comic-3').by, MediaSortBy.name);
   });
 
   testWidgets('the sort sheet reports the Use for all switch', (

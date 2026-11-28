@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fotos/core/media/media_sort.dart';
 import 'package:fotos/core/media/empty_albums.dart';
 import 'package:fotos/core/media/media_repository.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
@@ -47,7 +48,7 @@ void main() {
     await prefs.togglePin('other');
     await prefs.togglePin('old');
     await prefs.setCover('old', 'photo-7');
-    final AlbumSort byName = AlbumSort(AlbumSortBy.values.last, reversed: true);
+    final MediaSort byName = MediaSort(MediaSortBy.values.last, reversed: true);
     await prefs.setSort('old', byName);
 
     await prefs.rekey(<String, String>{'old': 'new'});
