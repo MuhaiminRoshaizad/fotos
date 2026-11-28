@@ -10,6 +10,7 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -60,7 +61,7 @@ class VideoCutter(
     private val io: ExecutorService,
     private val onProgress: (Int) -> Unit,
 ) {
-    class CutException(val code: String, message: String) : Exception(message)
+    class CutException(val code: String, message: String, cause: Throwable? = null) : Exception(message, cause)
 
     private class Source(
         val id: Long,
@@ -242,7 +243,7 @@ class VideoCutter(
 
                 override fun onError(composition: Composition, result: ExportResult, e: ExportException) {
                     transformer = null
-                    fail(CutException("failed", e.message ?: "The video could not be encoded"))
+                    fail(CutException("failed", "${e.errorCodeName}: ${e.message ?: "The video could not be encoded"}", e))
                 }
             })
             .build()
@@ -363,6 +364,9 @@ class VideoCutter(
         main.post {
             if (finished) return@post
             finished = true
+            // The dialog says only that something went wrong. The log keeps
+            // the cause and the exceptions behind it, for adb logcat later.
+            Log.w("fotos.save", "Save ended: ${(e as? CutException)?.code ?: "failed"}", e)
             transformer?.cancel()
             transformer = null
             // Only an unnamed encode is removed; once named, the edit stays.
