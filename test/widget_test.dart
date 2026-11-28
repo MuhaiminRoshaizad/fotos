@@ -4,9 +4,18 @@ import 'package:fotos/app/app.dart';
 import 'package:fotos/app/floating_nav.dart';
 import 'package:fotos/core/media/media_providers.dart';
 
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
 import 'support/fake_media_repository.dart';
 
 void main() {
+  // The Photos tab reads its saved order before it shows anything.
+  setUp(
+    () => SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty(),
+  );
+
   testWidgets('the floating nav switches between the four tabs', (
     WidgetTester tester,
   ) async {
