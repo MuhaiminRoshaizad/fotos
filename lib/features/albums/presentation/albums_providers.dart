@@ -5,6 +5,7 @@ import 'package:photo_manager/photo_manager.dart';
 
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/media_sort.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/platform/native_channel.dart';
 import '../data/album_prefs.dart';
@@ -47,7 +48,13 @@ final sortedAlbumItemsProvider = FutureProvider.autoDispose
       final List<AssetEntity> items = await ref.watch(
         albumItemsProvider(id).future,
       );
-      return prefs.sortFor(id).apply(items);
+      final MediaSort sort = prefs.sortFor(id);
+      return sort.apply(
+        items,
+        sizes: sort.by == MediaSortBy.size
+            ? await ref.watch(mediaSizesProvider.future)
+            : const <String, int>{},
+      );
     });
 
 final nativeChannelProvider = Provider<NativeChannel>(

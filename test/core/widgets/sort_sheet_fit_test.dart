@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fotos/core/media/media_sort.dart';
 import 'package:fotos/core/widgets/sort_sheet.dart';
 
 /// Android 14+ grows small text by the full factor and damps large text.
@@ -15,7 +16,7 @@ class _DampedScaler extends TextScaler {
   double get textScaleFactor => factor;
 }
 
-/// The album Sort sheet, its fullest form: three orders, the directions,
+/// The album Sort sheet, its fullest form: every order, the directions,
 /// Favourites first and Use for all albums, then Apply.
 Future<void> _open(WidgetTester tester, {double text = 1}) async {
   // A Pixel 9 Pro: 412 x 915 dp, with the 48 dp three-button bar (the
@@ -37,11 +38,11 @@ Future<void> _open(WidgetTester tester, {double text = 1}) async {
               onPressed: () => pickSort(
                 context,
                 title: 'Sort',
-                labels: const <String>['Date taken', 'Name', 'Length'],
-                directions: const <(String, String)>[
-                  ('Newest first', 'Oldest first'),
-                  ('A to Z', 'Z to A'),
-                  ('Longest first', 'Shortest first'),
+                labels: <String>[
+                  for (final MediaSortBy b in MediaSortBy.values) b.label,
+                ],
+                directions: <(String, String)>[
+                  for (final MediaSortBy b in MediaSortBy.values) b.directions,
                 ],
                 by: 0,
                 reversed: false,

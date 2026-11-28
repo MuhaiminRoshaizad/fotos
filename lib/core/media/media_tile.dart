@@ -20,7 +20,8 @@ int thumbnailPixels(double logicalWidth, double devicePixelRatio) {
 }
 
 /// One square in a media grid: the thumbnail, a length badge on videos, a
-/// heart on favourites and, while selecting, a check circle.
+/// heart on favourites, the file's [size] in a list sorted by size and,
+/// while selecting, a check circle.
 class MediaTile extends StatelessWidget {
   const MediaTile({
     super.key,
@@ -28,12 +29,16 @@ class MediaTile extends StatelessWidget {
     required this.heroTag,
     this.selecting = false,
     this.selected = false,
+    this.size,
   });
 
   final AssetEntity asset;
   final String heroTag;
   final bool selecting;
   final bool selected;
+
+  /// Bytes, shown above the length badge; null shows no size.
+  final int? size;
 
   @override
   Widget build(BuildContext context) {
@@ -75,7 +80,8 @@ class MediaTile extends StatelessWidget {
           label:
               '${video ? 'Video' : 'Photo'}, ${Fmt.date(asset.createDateTime)} '
               '${Fmt.time(asset.createDateTime)}'
-              '${asset.isFavorite ? ', favourite' : ''}',
+              '${asset.isFavorite ? ', favourite' : ''}'
+              '${size == null ? '' : ', ${Fmt.size(size!)}'}',
           excludeSemantics: true,
           child: ColoredBox(
             color: selected ? cs.primaryContainer : cs.surfaceContainerHigh,
@@ -98,16 +104,27 @@ class MediaTile extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (video)
+                // The size stacks above the length, so neither covers the
+                // other on a narrow tile or an hour-long video.
+                if (video || size != null)
                   Positioned(
                     right: 4,
                     bottom: 4,
-                    child: VideoLengthText(
-                      asset,
-                      builder: (_, String length) => CornerBadge(
-                        icon: CupertinoIcons.play_fill,
-                        text: length,
-                      ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      spacing: 2,
+                      children: <Widget>[
+                        if (size != null) CornerBadge(text: Fmt.size(size!)),
+                        if (video)
+                          VideoLengthText(
+                            asset,
+                            builder: (_, String length) => CornerBadge(
+                              icon: CupertinoIcons.play_fill,
+                              text: length,
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 if (!video && !selecting && looksLikeMotionPhoto(asset.title))

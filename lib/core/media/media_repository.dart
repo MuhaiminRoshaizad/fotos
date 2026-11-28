@@ -49,6 +49,10 @@ abstract interface class MediaRepository {
   Future<List<AssetEntity>> albumItems(Album album);
   Future<List<AssetEntity>> favourites();
 
+  /// Each photo's and video's file size in bytes, by id, read in one go
+  /// so a whole library can be sorted by size.
+  Future<Map<String, int>> sizes();
+
   /// Fires whenever the library changes on the device.
   Stream<void> changes();
 

@@ -10,10 +10,14 @@ class FakeMediaRepository implements MediaRepository {
     this.items = const <AssetEntity>[],
     this.failLoads = false,
     this.grantOnRequest = false,
+    this.fileSizes = const <String, int>{},
   });
 
   MediaAccess accessState;
   List<AssetEntity> items;
+
+  /// File sizes in bytes by id; an item missing here reads as 0.
+  Map<String, int> fileSizes;
   bool failLoads;
   bool grantOnRequest;
   int settingsOpened = 0;
@@ -63,6 +67,9 @@ class FakeMediaRepository implements MediaRepository {
   @override
   Future<List<AssetEntity>> favourites() =>
       _load(items.where((AssetEntity e) => e.isFavorite).toList());
+
+  @override
+  Future<Map<String, int>> sizes() async => fileSizes;
 
   @override
   Stream<void> changes() => _changes.stream;

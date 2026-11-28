@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/media_sort.dart';
+import 'package:fotos/core/widgets/scroll_handle.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 AssetEntity _a(String id, String title, int seconds) => AssetEntity(
@@ -48,6 +49,68 @@ void main() {
 
   test('length sorts longest first by default', () {
     expect(ids(const MediaSort(MediaSortBy.length)), <String>['2', '1', '3']);
+  });
+
+  test('size sorts largest first, and smallest first reversed', () {
+    const Map<String, int> sizes = <String, int>{
+      '1': 2500000,
+      '2': 900000,
+      '3': 1400000000,
+    };
+    List<String> bySize(MediaSort s) => s
+        .apply(newestFirst, sizes: sizes)
+        .map((AssetEntity e) => e.id)
+        .toList();
+    expect(bySize(const MediaSort(MediaSortBy.size)), <String>['3', '1', '2']);
+    expect(bySize(const MediaSort(MediaSortBy.size, reversed: true)), <String>[
+      '2',
+      '1',
+      '3',
+    ]);
+    expect(const MediaSort(MediaSortBy.size).groupsByDate, isFalse);
+  });
+
+  test('an item with no known size sorts as the smallest', () {
+    final List<String> order = const MediaSort(MediaSortBy.size)
+        .apply(newestFirst, sizes: const <String, int>{'2': 10, '3': 20})
+        .map((AssetEntity e) => e.id)
+        .toList();
+    expect(order, <String>['3', '2', '1']);
+  });
+
+  test('a list sorted by size says each item size on the handle, in '
+      'bands from Under 1 MB to Over 1 GB', () {
+    final HandleLabel Function(AssetEntity, int, int) label = sortHandleLabel(
+      MediaSortBy.size,
+      sizes: const <String, int>{'1': 2500000, '3': 1400000000},
+    )!;
+    expect(
+      label(newestFirst[0], 0, 3),
+      const HandleLabel('2.5 MB', mark: '1 to 10 MB'),
+    );
+    expect(
+      label(newestFirst[2], 2, 3),
+      const HandleLabel('1.4 GB', mark: 'Over 1 GB'),
+    );
+    expect(sizeBand(150000000), '100 MB to 1 GB');
+    expect(sizeBand(45000000), '10 to 100 MB');
+    expect(sizeBand(380000), 'Under 1 MB');
+  });
+
+  test('the Sort sheet lists date taken, size, length and name', () {
+    expect(
+      <String>[for (final MediaSortBy b in MediaSortBy.values) b.label],
+      <String>['Date taken', 'Size', 'Length', 'Name'],
+    );
+    expect(MediaSortBy.size.directions, ('Largest first', 'Smallest first'));
+  });
+
+  test('a saved size sort reads back, and older saved sorts still read', () {
+    const MediaSort s = MediaSort(MediaSortBy.size, reversed: true);
+    expect(s.encode(), 'size:1');
+    expect(MediaSort.decode('size:1').by, MediaSortBy.size);
+    expect(MediaSort.decode('length:0').by, MediaSortBy.length);
+    expect(MediaSort.decode('name:1').by, MediaSortBy.name);
   });
 
   test('encode and decode round-trip, unknown values fall back', () {

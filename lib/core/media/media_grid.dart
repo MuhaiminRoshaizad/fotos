@@ -53,6 +53,7 @@ class MediaGrid extends ConsumerStatefulWidget {
     this.overlayTop = 0,
     this.animateIn = false,
     this.lead,
+    this.sizes,
   });
 
   final List<AssetEntity> items;
@@ -90,6 +91,10 @@ class MediaGrid extends ConsumerStatefulWidget {
   /// In a grid grouped by date, the first [count] items gathered under
   /// their own heading before the dates (an album's favourites).
   final ({int count, String label})? lead;
+
+  /// File sizes by id, given when the list is sorted by size so each tile
+  /// shows its own; null shows none.
+  final Map<String, int>? sizes;
 
   @override
   ConsumerState<MediaGrid> createState() => _MediaGridState();
@@ -548,6 +553,9 @@ class _MediaGridState extends ConsumerState<MediaGrid> {
                         heroTag: '${widget.heroPrefix}-${e.id}',
                         selecting: selecting,
                         selected: selecting && sel.ids.contains(e.id),
+                        size: widget.sizes == null
+                            ? null
+                            : widget.sizes![e.id] ?? 0,
                       ),
                     ),
                   ),

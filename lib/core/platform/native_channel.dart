@@ -106,6 +106,17 @@ class NativeChannel {
 
   static const MethodChannel _channel = MethodChannel('my.minned.fotos/native');
 
+  /// Every photo's and video's file size in bytes, by id.
+  Future<Map<String, int>> mediaSizes() async {
+    final Map<Object?, Object?>? m = await _channel
+        .invokeMethod<Map<Object?, Object?>>('mediaSizes');
+    return <String, int>{
+      for (final MapEntry<Object?, Object?> e
+          in (m ?? <Object?, Object?>{}).entries)
+        e.key! as String: (e.value! as num).toInt(),
+    };
+  }
+
   Future<List<TrashedItem>> trash() async {
     final List<Object?>? rows = await _channel.invokeMethod<List<Object?>>(
       'trashList',

@@ -75,6 +75,16 @@ final FutureProvider<List<Album>> albumsProvider = FutureProvider<List<Album>>(
       _withAccess(ref, () => ref.read(mediaRepositoryProvider).albums()),
 );
 
+/// File sizes by id for a list sorted by size. Read only once something
+/// sorts by size, then kept, and read again when the library changes.
+final FutureProvider<Map<String, int>> mediaSizesProvider =
+    FutureProvider<Map<String, int>>((Ref ref) async {
+      ref.watch(mediaChangesProvider);
+      final MediaAccess access = await ref.watch(mediaAccessProvider.future);
+      if (access == MediaAccess.denied) return const <String, int>{};
+      return ref.read(mediaRepositoryProvider).sizes();
+    });
+
 final FutureProvider<List<AssetEntity>> favouritesProvider =
     FutureProvider<List<AssetEntity>>(
       (Ref ref) => _withAccess(

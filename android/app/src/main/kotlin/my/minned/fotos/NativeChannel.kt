@@ -53,6 +53,7 @@ class NativeChannel(
             "motionVideo" -> background(result) {
                 MotionPhotos.extract(activity, call.argument<String>("path")!!)
             }
+            "mediaSizes" -> background(result) { MediaSizes.all(activity) }
             "trashList" -> background(result) { TrashStore.list(activity) }
             "trashThumbnail" -> background(result) {
                 TrashStore.thumbnail(

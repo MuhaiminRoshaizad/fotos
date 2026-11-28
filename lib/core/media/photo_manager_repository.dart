@@ -101,6 +101,9 @@ class PhotoManagerRepository implements MediaRepository {
       _query(MediaKind.all, 'is_favorite = 1');
 
   @override
+  Future<Map<String, int>> sizes() => _native.mediaSizes();
+
+  @override
   Future<List<Album>> albums() async {
     final List<AssetPathEntity> paths = await PhotoManager.getAssetPathList(
       hasAll: false,

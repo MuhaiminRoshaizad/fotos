@@ -4,10 +4,13 @@ import '../format/formatters.dart';
 import '../format/natural_sort.dart';
 import '../widgets/scroll_handle.dart';
 
+/// What a list of photos and videos can be sorted by, in the order the
+/// Sort sheet lists them.
 enum MediaSortBy {
   taken('Date taken'),
-  name('Name'),
-  length('Length');
+  size('Size'),
+  length('Length'),
+  name('Name');
 
   const MediaSortBy(this.label);
   final String label;
@@ -15,8 +18,9 @@ enum MediaSortBy {
   /// Labels for the two directions, first being the default.
   (String, String) get directions => switch (this) {
     MediaSortBy.taken => ('Newest first', 'Oldest first'),
-    MediaSortBy.name => ('A to Z', 'Z to A'),
+    MediaSortBy.size => ('Largest first', 'Smallest first'),
     MediaSortBy.length => ('Longest first', 'Shortest first'),
+    MediaSortBy.name => ('A to Z', 'Z to A'),
   };
 }
 
@@ -56,9 +60,13 @@ class MediaSort {
     );
   }
 
-  /// [items] arrive newest first by date taken.
-  List<AssetEntity> apply(List<AssetEntity> items) {
-    final List<AssetEntity> sorted = _order(items);
+  /// [items] arrive newest first by date taken. Sorting by size reads
+  /// [sizes] (bytes by id); an item missing there counts as 0.
+  List<AssetEntity> apply(
+    List<AssetEntity> items, {
+    Map<String, int> sizes = const <String, int>{},
+  }) {
+    final List<AssetEntity> sorted = _order(items, sizes);
     if (!favouritesFirst) return sorted;
     return <AssetEntity>[
       ...sorted.where((AssetEntity e) => e.isFavorite),
@@ -66,19 +74,24 @@ class MediaSort {
     ];
   }
 
-  List<AssetEntity> _order(List<AssetEntity> items) {
+  List<AssetEntity> _order(List<AssetEntity> items, Map<String, int> sizes) {
     final List<AssetEntity> out = List<AssetEntity>.of(items);
     switch (by) {
       case MediaSortBy.taken:
         break;
-      case MediaSortBy.name:
+      case MediaSortBy.size:
         out.sort(
           (AssetEntity a, AssetEntity b) =>
-              naturalCompare(a.title ?? '', b.title ?? ''),
+              (sizes[b.id] ?? 0).compareTo(sizes[a.id] ?? 0),
         );
       case MediaSortBy.length:
         out.sort(
           (AssetEntity a, AssetEntity b) => b.duration.compareTo(a.duration),
+        );
+      case MediaSortBy.name:
+        out.sort(
+          (AssetEntity a, AssetEntity b) =>
+              naturalCompare(a.title ?? '', b.title ?? ''),
         );
     }
     return reversed ? out.reversed.toList() : out;
@@ -86,12 +99,18 @@ class MediaSort {
 }
 
 /// What a list's scroll handle says when it is sorted by name (how far
-/// in, as a comic's pages are named 001.jpg on) or by length (the video's
-/// length, marked in bands). Sorted by date it shows the date instead.
+/// in, as a comic's pages are named 001.jpg on), by size or by length (the
+/// item's size or the video's length, marked in bands). Sorted by date it
+/// shows the date instead.
 HandleLabel Function(AssetEntity item, int index, int count)? sortHandleLabel(
-  MediaSortBy by,
-) => switch (by) {
+  MediaSortBy by, {
+  Map<String, int> sizes = const <String, int>{},
+}) => switch (by) {
   MediaSortBy.taken => null,
+  MediaSortBy.size => (AssetEntity item, int index, int count) {
+    final int bytes = sizes[item.id] ?? 0;
+    return HandleLabel(Fmt.size(bytes), mark: sizeBand(bytes));
+  },
   MediaSortBy.name => (AssetEntity item, int index, int count) => HandleLabel(
     '${index + 1}',
     secondary: 'of $count',
@@ -108,4 +127,14 @@ HandleLabel Function(AssetEntity item, int index, int count)? sortHandleLabel(
             },
           )
         : const HandleLabel('Photo', mark: 'Photos'),
+};
+
+/// The bands a list sorted by size is marked in along its scroll track,
+/// one scale for photos and videos so a mixed album reads in one order.
+String sizeBand(int bytes) => switch (bytes) {
+  >= 1000000000 => 'Over 1 GB',
+  >= 100000000 => '100 MB to 1 GB',
+  >= 10000000 => '10 to 100 MB',
+  >= 1000000 => '1 to 10 MB',
+  _ => 'Under 1 MB',
 };

@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../theme/app_tokens.dart';
 
 /// A small dark label in a thumbnail's corner, readable over any picture:
-/// a video's length, a comic's page count.
+/// a video's length, a comic's page count, a file's size.
 class CornerBadge extends StatelessWidget {
-  const CornerBadge({super.key, required this.icon, required this.text});
+  const CornerBadge({super.key, this.icon, required this.text});
 
-  final IconData icon;
+  final IconData? icon;
   final String text;
 
   @override
@@ -17,11 +17,11 @@ class CornerBadge extends StatelessWidget {
       borderRadius: BorderRadius.circular(AppRadii.sm),
     ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(2, 1, 6, 1),
+      padding: EdgeInsets.fromLTRB(icon == null ? 6 : 2, 1, 6, 1),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          Icon(icon, size: 14, color: Colors.white),
+          if (icon != null) Icon(icon, size: 14, color: Colors.white),
           Text(
             text,
             style: const TextStyle(

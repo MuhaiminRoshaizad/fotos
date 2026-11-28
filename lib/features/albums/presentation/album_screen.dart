@@ -39,6 +39,9 @@ class AlbumScreen extends ConsumerWidget {
     final AsyncValue<List<AssetEntity>> items = ref.watch(
       sortedAlbumItemsProvider(albumId),
     );
+    final Map<String, int>? sizes = sort.by == MediaSortBy.size
+        ? ref.watch(mediaSizesProvider).value
+        : null;
     return MediaListScreen(
       owner: 'album-$albumId',
       title: album?.name ?? '',
@@ -46,7 +49,8 @@ class AlbumScreen extends ConsumerWidget {
       items: items,
       grouped: sort.groupsByDate,
       favouritesFirst: sort.favouritesFirst,
-      orderLabel: sortHandleLabel(sort.by),
+      orderLabel: sortHandleLabel(sort.by, sizes: sizes ?? const {}),
+      sizes: sizes,
       onRetry: () => ref.invalidate(albumItemsProvider(albumId)),
       emptyTitle: 'This album is empty',
       emptyMessage: 'Its folder no longer holds any photos or videos.',
@@ -109,6 +113,7 @@ class MediaListScreen extends ConsumerStatefulWidget {
     this.actions = const <Widget>[],
     this.readingFolder,
     this.favouritesFirst = false,
+    this.sizes,
   });
 
   final String owner;
@@ -134,6 +139,9 @@ class MediaListScreen extends ConsumerStatefulWidget {
   /// [items] open with their favourites, which a list grouped by date
   /// shows under their own heading.
   final bool favouritesFirst;
+
+  /// See [MediaGrid.sizes].
+  final Map<String, int>? sizes;
 
   @override
   ConsumerState<MediaListScreen> createState() => _MediaListScreenState();
@@ -326,6 +334,7 @@ class _MediaListScreenState extends ConsumerState<MediaListScreen>
                                 )
                               : null,
                           orderLabel: widget.orderLabel,
+                          sizes: widget.sizes,
                           header: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             mainAxisSize: MainAxisSize.min,
