@@ -15,6 +15,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.container.Mp4TimestampData
+import androidx.media3.effect.DebugTraceUtil
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
@@ -220,6 +221,11 @@ class VideoCutter(
                 entries.add(Mp4TimestampData(t, t))
             }
         }
+        // Some saves stall on the phone until Media3 aborts them ("no output
+        // sample written in the last 10000 milliseconds"). With tracing on,
+        // that error carries each stage's last events, which shows whether
+        // the decoder, the effects or the encoder stopped.
+        DebugTraceUtil.enableTracing = true
         val t = Transformer.Builder(context)
             .setEncoderFactory(encoders)
             .setMuxerFactory(muxer)
@@ -366,7 +372,10 @@ class VideoCutter(
             finished = true
             // The dialog says only that something went wrong. The log keeps
             // the cause and the exceptions behind it, for adb logcat later.
-            Log.w("fotos.save", "Save ended: ${(e as? CutException)?.code ?: "failed"}", e)
+            // Logged in pieces, since one log line holds about 4 KB and a
+            // stalled export's trace runs longer.
+            Log.w("fotos.save", "Save ended: ${(e as? CutException)?.code ?: "failed"}")
+            Log.getStackTraceString(e).chunked(3000).forEach { Log.w("fotos.save", it) }
             transformer?.cancel()
             transformer = null
             // Only an unnamed encode is removed; once named, the edit stays.
