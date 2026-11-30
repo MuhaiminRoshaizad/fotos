@@ -13,10 +13,12 @@ import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.container.Mp4TimestampData
 import androidx.media3.effect.DebugTraceUtil
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -227,6 +229,7 @@ class VideoCutter(
         // the decoder, the effects or the encoder stopped.
         DebugTraceUtil.enableTracing = true
         val t = Transformer.Builder(context)
+            .setAssetLoaderFactory(DefaultAssetLoaderFactory(context, SaveThrottle.decoders(context), Clock.DEFAULT, null))
             .setEncoderFactory(encoders)
             .setMuxerFactory(muxer)
             // fotos sends nothing anywhere, Android's media metrics included.

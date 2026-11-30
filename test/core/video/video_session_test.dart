@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fotos/core/video/playback_watch.dart';
 import 'package:fotos/core/video/video_session.dart';
 import 'package:video_player/video_player.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -107,6 +108,27 @@ void main() {
     expect(platform.calls, isNot(contains('create 1')));
     expect(session.target, isNull);
     await close(tester);
+  });
+
+  testWidgets('tells a running save when it plays, pauses and closes', (
+    WidgetTester tester,
+  ) async {
+    final PlaybackWatch real = PlaybackWatch.instance;
+    final List<bool> sent = <bool>[];
+    PlaybackWatch.instance = PlaybackWatch((bool on) async => sent.add(on));
+    addTearDown(() => PlaybackWatch.instance = real);
+
+    await session.start();
+    session.play();
+    await settle(tester);
+    expect(sent, <bool>[true]);
+    session.pause();
+    await settle(tester);
+    expect(sent, <bool>[true, false]);
+    session.play();
+    await settle(tester);
+    await close(tester);
+    expect(sent, <bool>[true, false, true, false]);
   });
 
   testWidgets('a session disposed while its player opens releases that '

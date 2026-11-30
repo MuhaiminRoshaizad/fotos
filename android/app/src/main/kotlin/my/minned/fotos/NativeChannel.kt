@@ -278,6 +278,10 @@ class NativeChannel(
                 result.success(null)
             }
             "cutStatus" -> result.success(SaveJob.status())
+            "watching" -> {
+                SaveThrottle.watching = call.argument<Boolean>("on")!!
+                result.success(null)
+            }
             // Asked when a save is first left to run in the background, so
             // its notification can show; Android itself stops asking after
             // two refusals.

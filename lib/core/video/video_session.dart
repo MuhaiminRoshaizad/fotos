@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:video_player/video_player.dart';
 
+import 'playback_watch.dart';
 import 'seek_queue.dart';
 
 /// The player behind one video page: the controller, its seeks, and a
@@ -108,6 +109,7 @@ class VideoSession extends ChangeNotifier {
     final VideoPlayerValue v = _c!.value;
     // Latched: the plugin clears isCompleted again on the next seek.
     if (v.isCompleted && !v.isLooping) _spent = true;
+    PlaybackWatch.instance.report(this, playing: v.isPlaying);
     notifyListeners();
   }
 
@@ -185,6 +187,7 @@ class VideoSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    PlaybackWatch.instance.report(this, playing: false);
     _c?.removeListener(_onValue);
     _c?.dispose();
     super.dispose();

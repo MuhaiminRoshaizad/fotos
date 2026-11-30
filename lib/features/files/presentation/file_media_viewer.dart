@@ -12,6 +12,7 @@ import '../../video_editor/presentation/save_ring.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/video/playback_watch.dart';
 import '../../viewer/presentation/strip_viewer.dart';
 import '../domain/file_entry.dart';
 import 'files_providers.dart';
@@ -304,6 +305,7 @@ class _FileVideoState extends State<_FileVideo> {
       },
     );
     _c.addListener(() {
+      PlaybackWatch.instance.report(this, playing: _c.value.isPlaying);
       if (mounted) setState(() {});
     });
   }
@@ -316,6 +318,7 @@ class _FileVideoState extends State<_FileVideo> {
 
   @override
   void dispose() {
+    PlaybackWatch.instance.report(this, playing: false);
     _c.dispose();
     super.dispose();
   }

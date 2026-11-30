@@ -431,6 +431,10 @@ class NativeChannel {
 
   Future<void> keepScreenOn(bool on) =>
       _channel.invokeMethod<void>('keepScreenOn', <String, Object>{'on': on});
+
+  /// Whether a video is playing, so a running save slows down for it.
+  Future<void> setWatching(bool on) =>
+      _channel.invokeMethod<void>('watching', <String, Object>{'on': on});
 }
 
 class StorageStats {
