@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../albums/presentation/albums_providers.dart'
     show nativeChannelProvider;
 import '../data/video_cutter.dart';
+import '../domain/crop_box.dart';
 import '../domain/cut_plan.dart';
 import '../domain/save_estimate.dart';
 
@@ -71,7 +72,8 @@ class SaveJobNotifier extends Notifier<SaveJob?> {
   Duration? get left => _estimate?.left;
 
   /// Starts saving the parts of video [id] (file [name]) that [plan] keeps,
-  /// as a copy or, with [replace], in its place. Completes once Android has
+  /// cut down to [crop] when given, as a copy or, with [replace], in its
+  /// place. Completes once Android has
   /// started it, with how it will end: the saved video, null if it is
   /// hidden first, or a [CutException], the original untouched. Throws
   /// [CutException] (busy) when a save is already running.
@@ -79,9 +81,10 @@ class SaveJobNotifier extends Notifier<SaveJob?> {
     String id,
     String name,
     CutPlan plan, {
+    CropBox? crop,
     required bool replace,
   }) async {
-    await _cutter.start(id, plan, replace: replace, name: name);
+    await _cutter.start(id, plan, crop: crop, replace: replace, name: name);
     _begin(name, 0, hidden: false);
     final Completer<SavedEdit?> done = Completer<SavedEdit?>();
     _waiting = done;

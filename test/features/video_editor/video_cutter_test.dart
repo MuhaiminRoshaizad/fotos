@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/platform/native_channel.dart';
 import 'package:fotos/features/video_editor/data/video_cutter.dart';
+import 'package:fotos/features/video_editor/domain/crop_box.dart';
 import 'package:fotos/features/video_editor/domain/cut_plan.dart';
 import 'package:fotos/features/video_editor/presentation/save_job.dart';
 
@@ -54,6 +55,33 @@ void main() {
       ]);
     },
   );
+
+  test('sends the crop as left, top, right, bottom, and none for the whole '
+      'picture', () async {
+    answer((_) => null);
+    await VideoCutter(NativeChannel()).start(
+      '3',
+      CutPlan.whole(10000),
+      crop: const CropBox(Rect.fromLTRB(0.25, 0, 0.75, 0.5)),
+      replace: false,
+      name: 'a.mp4',
+    );
+    await VideoCutter(NativeChannel()).start(
+      '3',
+      CutPlan.whole(10000),
+      crop: CropBox.whole,
+      replace: false,
+      name: 'a.mp4',
+    );
+    final List<Object?> crops = <Object?>[
+      for (final MethodCall c in calls)
+        (c.arguments as Map<Object?, Object?>)['crop'],
+    ];
+    expect(crops, <Object?>[
+      <double>[0.25, 0, 0.75, 0.5],
+      null,
+    ]);
+  });
 
   test('a save already running refuses another as busy', () async {
     answer((_) => throw PlatformException(code: 'busy', message: 'why'));

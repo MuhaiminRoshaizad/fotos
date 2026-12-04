@@ -280,6 +280,7 @@ class NativeChannel(
                     call.argument<String>("id")!!.toLong(),
                     keep,
                     call.argument<Boolean>("replace")!!,
+                    call.argument<List<Number>>("crop")?.map { it.toFloat() }?.toFloatArray(),
                     call.argument<String>("name")!!,
                 )
                 result.success(null)

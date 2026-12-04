@@ -41,12 +41,21 @@ class SaveService : Service() {
 
         /**
          * Starts saving video [id], keeping the parts [keep] ([start, end] in
-         * ms). [name] is the original's file name, for the notification.
+         * ms), and only the part of the picture in [crop] when given. [name]
+         * is the original's file name, for the notification.
          * Must be called while fotos is on screen: Android lets an app start
          * a foreground service only then.
          */
-        fun start(context: Context, id: Long, keep: List<Pair<Long, Long>>, replace: Boolean, name: String) {
+        fun start(
+            context: Context,
+            id: Long,
+            keep: List<Pair<Long, Long>>,
+            replace: Boolean,
+            crop: FloatArray?,
+            name: String,
+        ) {
             val i = Intent(context, SaveService::class.java)
+                .putExtra("crop", crop)
                 .putExtra("id", id)
                 .putExtra("keep", keep.flatMap { listOf(it.first, it.second) }.toLongArray())
                 .putExtra("replace", replace)
@@ -94,7 +103,12 @@ class SaveService : Service() {
         }
         cutter = c
         SaveJob.started(name) { c.cancel() }
-        c.start(intent.getLongExtra("id", -1), keep, intent.getBooleanExtra("replace", false)) { outcome ->
+        c.start(
+            intent.getLongExtra("id", -1),
+            keep,
+            intent.getBooleanExtra("replace", false),
+            intent.getFloatArrayExtra("crop"),
+        ) { outcome ->
             finish(outcome)
         }
         return START_NOT_STICKY

@@ -15,6 +15,7 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.Clock
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.Crop
 import androidx.media3.container.Mp4TimestampData
 import androidx.media3.effect.DebugTraceUtil
 import androidx.media3.transformer.Composition
@@ -22,6 +23,7 @@ import androidx.media3.transformer.DefaultAssetLoaderFactory
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.InAppMp4Muxer
@@ -74,6 +76,9 @@ class VideoCutter(
         val favourite: Boolean,
         val hasAudio: Boolean,
         val bitrate: Int?,
+        // The picture's size as it is shown, after any rotation.
+        val width: Int,
+        val height: Int,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -91,13 +96,16 @@ class VideoCutter(
 
     /**
      * Starts the cut. [keep] lists the parts to keep, in order, as
-     * [start, end] in milliseconds. [done] is called once, on the main
-     * thread, with the new video's id and name, or the failure.
+     * [start, end] in milliseconds. [crop], when given, is the part of the
+     * picture to keep: left, top, right, bottom as fractions of the upright
+     * picture. [done] is called once, on the main thread, with the new
+     * video's id and name, or the failure.
      */
     fun start(
         id: Long,
         keep: List<Pair<Long, Long>>,
         replace: Boolean,
+        crop: FloatArray?,
         done: (Result<Map<String, Any?>>) -> Unit,
     ) {
         reply = done
@@ -119,7 +127,7 @@ class VideoCutter(
                 clearStale(dir)
                 val out = File(dir, ".${src.file.nameWithoutExtension}.fotos-${System.currentTimeMillis()}.mp4")
                 temp = out
-                main.post { encode(src, keep, out, expected, replace) }
+                main.post { encode(src, keep, out, expected, replace, crop) }
             } catch (e: Exception) {
                 fail(e)
             }
@@ -159,6 +167,9 @@ class VideoCutter(
         val r = MediaMetadataRetriever()
         try {
             r.setDataSource(file.path)
+            val w = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val h = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val turned = (r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0) % 180 != 0
             return Source(
                 id = id,
                 uri = uri,
@@ -167,6 +178,8 @@ class VideoCutter(
                 favourite = favourite,
                 hasAudio = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes",
                 bitrate = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull(),
+                width = if (turned) h else w,
+                height = if (turned) w else h,
             )
         } finally {
             r.release()
@@ -179,8 +192,14 @@ class VideoCutter(
         out: File,
         expected: Long,
         replace: Boolean,
+        crop: FloatArray?,
     ) {
         if (finished) return
+        if (crop != null && (src.width <= 0 || src.height <= 0)) {
+            fail(CutException("failed", "The video's picture size is unknown, so it can't be cropped"))
+            return
+        }
+        val effects = crop?.let { Effects(listOf(), listOf(cropOf(it, src.width, src.height))) }
         val items = keep.map { (a, b) ->
             EditedMediaItem.Builder(
                 MediaItem.Builder()
@@ -192,7 +211,7 @@ class VideoCutter(
                             .build(),
                     )
                     .build(),
-            ).build()
+            ).apply { effects?.let { setEffects(it) } }.build()
         }
         val sequence = if (src.hasAudio) {
             EditedMediaItemSequence.withAudioAndVideoFrom(items)
@@ -202,9 +221,13 @@ class VideoCutter(
         val encoders = DefaultEncoderFactory.Builder(context)
             .apply {
                 // As sharp as the original: without this the encoder picks
-                // its own rate from the size, often lower.
+                // its own rate from the size, often lower. A crop keeps the
+                // same data per pixel, so a quarter of the picture gets a
+                // quarter of the rate instead of a file larger than before.
+                val kept = crop?.let { (it[2] - it[0]) * (it[3] - it[1]) } ?: 1f
                 src.bitrate?.let {
-                    setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(it).build())
+                    val rate = (it * kept).toInt()
+                    setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(rate).build())
                 }
             }
             .build()
@@ -402,6 +425,27 @@ class VideoCutter(
 
     companion object {
         private val editedSuffix = Regex(""" \(edited(?: \d+)?\)$""")
+
+        /**
+         * Media3's crop for [edges] (left, top, right, bottom as fractions of
+         * the upright picture, [width] x [height]). Media3 places it in
+         * coordinates from -1 to 1 with y pointing up. The sides are moved
+         * to whole pixels and an even size, since the phone's encoders take
+         * sizes in steps of two.
+         */
+        fun cropOf(edges: FloatArray, width: Int, height: Int): Crop {
+            fun even(f: Float, size: Int) = (Math.round(f * size / 2f) * 2).coerceIn(0, size)
+            val l = even(edges[0], width)
+            val t = even(edges[1], height)
+            val r = even(edges[2], width).coerceAtLeast(l + 2)
+            val b = even(edges[3], height).coerceAtLeast(t + 2)
+            return Crop(
+                l * 2f / width - 1,
+                r * 2f / width - 1,
+                1 - b * 2f / height,
+                1 - t * 2f / height,
+            )
+        }
 
         /** The hidden file a save encodes into: ".Trip.fotos-1794628184720.mp4". */
         private val staleTemp = Regex("""^\..*\.fotos-\d+\.mp4$""")

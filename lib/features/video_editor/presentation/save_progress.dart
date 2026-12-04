@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../data/video_cutter.dart';
+import '../domain/crop_box.dart';
 import '../domain/cut_plan.dart';
 import '../domain/save_estimate.dart';
 import 'save_job.dart';
@@ -16,9 +17,9 @@ import 'save_job.dart';
 /// failed.
 typedef EditorSave = ({SavedEdit? saved, bool hidden});
 
-/// Saves [plan] of video [id] (file [name]) behind a dialog that shows how
-/// far the encode has got. It can be cancelled until saving begins, or
-/// hidden to finish in the background. A failure is explained here. The
+/// Saves [plan] of video [id] (file [name]), cut down to [crop] when given,
+/// behind a dialog that shows how far the encode has got. It can be
+/// cancelled until saving begins, or hidden to finish in the background. A failure is explained here. The
 /// original is untouched unless this returns an edit that replaced it.
 Future<EditorSave> saveWithProgress(
   BuildContext context,
@@ -26,13 +27,14 @@ Future<EditorSave> saveWithProgress(
   required String id,
   required String name,
   required CutPlan plan,
+  CropBox? crop,
   required bool replace,
 }) async {
   const EditorSave none = (saved: null, hidden: false);
   final SaveJobNotifier job = ref.read(saveJobProvider.notifier);
   late final Future<SavedEdit?> saving;
   try {
-    saving = await job.start(id, name, plan, replace: replace);
+    saving = await job.start(id, name, plan, crop: crop, replace: replace);
   } on CutException catch (e) {
     if (context.mounted) await _sayWhy(context, e);
     return none;

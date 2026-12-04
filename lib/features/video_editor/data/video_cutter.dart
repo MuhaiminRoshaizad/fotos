@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 
 import '../../../core/platform/native_channel.dart';
+import '../domain/crop_box.dart';
 import '../domain/cut_plan.dart';
 
 /// The video an edit was saved as.
@@ -62,13 +63,15 @@ class VideoCutter {
       .events('cutDone')
       .map((Object? m) => endOf(m! as Map<Object?, Object?>));
 
-  /// Starts encoding the parts of video [id] that [plan] keeps, to be saved
-  /// beside the original, as a copy or, with [replace], in its place.
+  /// Starts encoding the parts of video [id] that [plan] keeps, cut down to
+  /// [crop] when given, to be saved beside the original, as a copy or, with
+  /// [replace], in its place.
   /// [name] is the original's file name, for the notification. Throws
   /// [CutException] (busy) when a save is already running.
   Future<void> start(
     String id,
     CutPlan plan, {
+    CropBox? crop,
     required bool replace,
     required String name,
   }) async {
@@ -79,6 +82,7 @@ class VideoCutter {
           for (final Span s in plan.kept) <int>[s.start, s.end],
         ],
         'replace': replace,
+        'crop': crop == null || crop.isWhole ? null : crop.edges,
         'name': name,
       });
     } on PlatformException catch (e) {
