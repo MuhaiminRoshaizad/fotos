@@ -39,6 +39,17 @@ class NativeChannel(
         SaveJob.listener = saveEvents
     }
 
+    // The screen stays on while a Takeout import runs or a video plays. Two
+    // reasons share one window flag, so pausing a video can't let the
+    // screen sleep in the middle of an import.
+    private var awakeForImport = false
+    private var awakeForVideo = false
+
+    private fun keepAwake() {
+        val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (awakeForImport || awakeForVideo) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+    }
+
     /** Called as the screen goes: the save must not call into a Flutter that has gone. */
     fun detach() {
         if (SaveJob.listener === saveEvents) SaveJob.listener = null
@@ -279,7 +290,10 @@ class NativeChannel(
             }
             "cutStatus" -> result.success(SaveJob.status())
             "watching" -> {
-                SaveThrottle.watching = call.argument<Boolean>("on")!!
+                val on = call.argument<Boolean>("on")!!
+                SaveThrottle.watching = on
+                awakeForVideo = on
+                keepAwake()
                 result.success(null)
             }
             // Asked when a save is first left to run in the background, so
@@ -295,9 +309,8 @@ class NativeChannel(
                 result.success(null)
             }
             "keepScreenOn" -> {
-                val on = call.argument<Boolean>("on")!!
-                val flag = android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
+                awakeForImport = call.argument<Boolean>("on")!!
+                keepAwake()
                 result.success(null)
             }
             else -> result.notImplemented()

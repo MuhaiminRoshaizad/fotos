@@ -2,10 +2,11 @@ import '../platform/native_channel.dart';
 
 /// Tells Android whether any video in fotos is playing.
 ///
-/// Saving and playing share the phone's video chip, so a 4K save at full
-/// speed makes the video being watched stutter. While one is playing, the
-/// save slows down to leave it room (SaveThrottle.kt) and goes back to full
-/// speed as soon as nothing plays.
+/// While one plays, the screen stays on, and a running save slows down to
+/// leave it room: saving and playing share the phone's video chip, so a 4K
+/// save at full speed makes the video stutter (SaveThrottle.kt). Once
+/// nothing plays, the screen can sleep again and the save goes back to full
+/// speed.
 class PlaybackWatch {
   PlaybackWatch(this._send);
 
