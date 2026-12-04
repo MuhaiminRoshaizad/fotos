@@ -15,7 +15,10 @@ import '../../../core/widgets/toast.dart';
 import '../../albums/presentation/albums_providers.dart'
     show nativeChannelProvider;
 import '../data/video_cutter.dart';
+import '../domain/crop_box.dart';
 import '../domain/cut_plan.dart';
+import 'crop_tools.dart';
+import 'crop_view.dart';
 import 'cut_timeline.dart';
 import 'editor_controls.dart';
 import 'save_progress.dart';
@@ -24,9 +27,10 @@ import 'save_progress.dart';
 typedef EditOutcome = ({SavedEdit saved, bool askedToReplace});
 
 /// Cuts parts out of a video: the ends with the yellow handles, anything
-/// in between with Cut a section. Preview plays the result, skipping what
-/// is cut. Save writes a new video, or replaces the original, which then
-/// waits in Recently deleted.
+/// in between with Cut a section, and, on the Crop tab, the edges of the
+/// picture. Preview plays the result, skipping what is cut and showing only
+/// the cropped part. Save writes a new video, or replaces the original,
+/// which then waits in Recently deleted.
 class VideoEditorScreen extends ConsumerStatefulWidget {
   const VideoEditorScreen({super.key, required this.asset});
 
@@ -52,6 +56,11 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
   int? _selectedCut;
   bool _dragging = false;
   bool _wasPlaying = false;
+  EditorMode _mode = EditorMode.trim;
+  CropBox _crop = CropBox.whole;
+  CropShape _shape = CropShape.freeform;
+
+  bool get _changed => (_plan?.changed ?? false) || !_crop.isWhole;
 
   @override
   void initState() {
@@ -277,8 +286,29 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
     });
   }
 
+  /// Cropping works on a still picture, so the video pauses.
+  void _setMode(EditorMode m) {
+    if (m == EditorMode.crop) _session.pause();
+    setState(() => _mode = m);
+  }
+
+  /// A held shape takes the largest box of it around the current one.
+  void _pickShape(CropShape s) {
+    final double aspect = _session.controller!.value.aspectRatio;
+    final double? ratio = s.ratio(aspect);
+    setState(() {
+      _shape = s;
+      if (ratio != null) _crop = _crop.fit(ratio, aspect);
+    });
+  }
+
+  void _resetCrop() => setState(() {
+    _crop = CropBox.whole;
+    _shape = CropShape.freeform;
+  });
+
   Future<bool> _confirmDiscard() async {
-    if (!(_plan?.changed ?? false)) return true;
+    if (!_changed) return true;
     return confirmAction(
       context,
       title: 'Discard this edit?',
@@ -289,7 +319,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
 
   Future<void> _save() async {
     final CutPlan? plan = _plan;
-    if (plan == null || !plan.changed) return;
+    if (plan == null || !_changed) return;
     _session.pause();
     final native = ref.read(nativeChannelProvider);
     if (!await native.hasAllFilesAccess()) {
@@ -325,6 +355,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
       id: widget.asset.id,
       name: widget.asset.title ?? 'Video',
       plan: plan,
+      crop: _crop.isWhole ? null : _crop,
       replace: replace,
     );
     if (!mounted) return;
@@ -355,7 +386,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
     final CutPlan? plan = _plan;
     final VideoPlayerController? c = _session.controller;
     return PopScope(
-      canPop: !(plan?.changed ?? false),
+      canPop: !_changed,
       onPopInvokedWithResult: (bool didPop, Object? _) async {
         if (didPop) return;
         if (await _confirmDiscard() && context.mounted) {
@@ -370,7 +401,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
             child: Column(
               children: <Widget>[
                 EditorTopBar(
-                  canSave: plan?.changed ?? false,
+                  canSave: _changed,
                   onCancel: () async {
                     if (await _confirmDiscard() && context.mounted) {
                       Navigator.of(context).pop();
@@ -388,16 +419,20 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
                         )
                       : c == null || plan == null
                       ? const SizedBox.shrink()
+                      : _mode == EditorMode.crop
+                      ? CropView(
+                          controller: c,
+                          box: _crop,
+                          shape: _shape,
+                          onChanged: (CropBox b) => setState(() => _crop = b),
+                        )
                       : GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: _togglePlay,
                           child: Stack(
                             alignment: Alignment.center,
                             children: <Widget>[
-                              AspectRatio(
-                                aspectRatio: c.value.aspectRatio,
-                                child: VideoPlayer(c),
-                              ),
+                              CroppedVideo(controller: c, box: _crop),
                               // As in the viewer: the badge pops in when
                               // playback stops and shrinks away as it starts.
                               AnimatedSwitcher(
@@ -431,33 +466,55 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
                         ),
                 ),
                 if (plan != null && c != null) ...<Widget>[
-                  EditorReadout(plan: plan, position: _position),
-                  CutTimeline(
-                    key: _timeline,
-                    plan: plan,
-                    frames: _frames!.read(),
-                    position: _position,
-                    playing: c.value.isPlaying,
-                    selected: _selected,
-                    selectedCut: _selectedCut,
-                    onMove: _move,
-                    onScrub: _scrub,
-                    onDragStart: _dragStart,
-                    onDragEnd: _dragEnd,
-                    onSelect: _select,
-                    onSelectCut: _selectCut,
+                  // Both tabs keep the height of the taller, so the picture
+                  // doesn't jump on a switch.
+                  IndexedStack(
+                    index: _mode.index,
+                    alignment: Alignment.topCenter,
+                    children: <Widget>[
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: <Widget>[
+                          EditorReadout(plan: plan, position: _position),
+                          CutTimeline(
+                            key: _timeline,
+                            plan: plan,
+                            frames: _frames!.read(),
+                            position: _position,
+                            playing: c.value.isPlaying,
+                            selected: _selected,
+                            selectedCut: _selectedCut,
+                            onMove: _move,
+                            onScrub: _scrub,
+                            onDragStart: _dragStart,
+                            onDragEnd: _dragEnd,
+                            onSelect: _select,
+                            onSelectCut: _selectCut,
+                          ),
+                          EditorTools(
+                            plan: plan,
+                            selected: _selected,
+                            selectedCut: _selectedCut,
+                            canAddCut: plan.addCut(_position) != null,
+                            onAddCut: _addCut,
+                            onStartHere: _position > plan.start
+                                ? _startHere
+                                : null,
+                            onKeepCut: _keepCut,
+                            onNudge: _nudge,
+                            onTypeTime: _typeTime,
+                          ),
+                        ],
+                      ),
+                      CropTools(
+                        shape: _shape,
+                        canReset: !_crop.isWhole,
+                        onShape: _pickShape,
+                        onReset: _resetCrop,
+                      ),
+                    ],
                   ),
-                  EditorTools(
-                    plan: plan,
-                    selected: _selected,
-                    selectedCut: _selectedCut,
-                    canAddCut: plan.addCut(_position) != null,
-                    onAddCut: _addCut,
-                    onStartHere: _position > plan.start ? _startHere : null,
-                    onKeepCut: _keepCut,
-                    onNudge: _nudge,
-                    onTypeTime: _typeTime,
-                  ),
+                  EditorTabs(mode: _mode, onChanged: _setMode),
                 ],
               ],
             ),

@@ -276,7 +276,7 @@ class EditorTools extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: <Widget>[
-              _ToolButton(
+              EditorButton(
                 icon: CupertinoIcons.arrow_right_to_line,
                 label: 'Start here',
                 onTap: onStartHere,
@@ -296,13 +296,13 @@ class EditorTools extends StatelessWidget {
                       ),
                     ),
                 child: selectedCut != null
-                    ? _ToolButton(
+                    ? EditorButton(
                         key: const ValueKey<String>('keep'),
                         icon: CupertinoIcons.arrow_uturn_left,
                         label: 'Keep this part',
                         onTap: onKeepCut,
                       )
-                    : _ToolButton(
+                    : EditorButton(
                         key: const ValueKey<String>('cut'),
                         icon: CupertinoIcons.scissors,
                         label: 'Cut a section',
@@ -376,8 +376,8 @@ class _NudgeState extends State<_Nudge> {
   }
 }
 
-class _ToolButton extends StatelessWidget {
-  const _ToolButton({
+class EditorButton extends StatelessWidget {
+  const EditorButton({
     super.key,
     required this.icon,
     required this.label,
