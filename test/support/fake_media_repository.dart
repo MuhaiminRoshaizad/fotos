@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:fotos/core/media/hidden_folders.dart';
 import 'package:fotos/core/media/media_repository.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -45,18 +46,33 @@ class FakeMediaRepository implements MediaRepository {
   @override
   Future<void> pickMoreForLimitedAccess() async {}
 
+  /// The folders the last [library] call was asked to leave out.
+  List<String> lastHidden = const <String>[];
+
   @override
-  Future<List<AssetEntity>> library(MediaKind kind) => _load(
-    items
-        .where(
-          (AssetEntity e) => switch (kind) {
-            MediaKind.photos => e.type == AssetType.image,
-            MediaKind.videos => e.type == AssetType.video,
-            MediaKind.all => true,
-          },
-        )
-        .toList(),
-  );
+  Future<List<AssetEntity>> library(
+    MediaKind kind, {
+    List<String> hiddenFolders = const <String>[],
+  }) {
+    lastHidden = hiddenFolders;
+    return _load(
+      items
+          .where(
+            (AssetEntity e) => switch (kind) {
+              MediaKind.photos => e.type == AssetType.image,
+              MediaKind.videos => e.type == AssetType.video,
+              MediaKind.all => true,
+            },
+          )
+          .where(
+            (AssetEntity e) => !isUnderAny(
+              '/storage/emulated/0/${e.relativePath ?? ''}${e.title ?? ''}',
+              hiddenFolders,
+            ),
+          )
+          .toList(),
+    );
+  }
 
   @override
   Future<List<Album>> albums() => _load(<Album>[]);

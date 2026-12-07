@@ -12,6 +12,7 @@ import '../../../core/format/formatters.dart';
 import '../../../core/format/natural_sort.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/album_id.dart';
+import '../../../core/media/hidden_folders.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/media/media_repository.dart';
@@ -112,6 +113,10 @@ Future<void> showEntryActions(
       .contains(entry.path);
   final bool onTab = (ref.read(filesTabPinsProvider).value ?? const <String>[])
       .contains(entry.path);
+  final bool hidden = (await ref.read(
+    hiddenFoldersProvider.future,
+  )).contains(entry.path);
+  if (!context.mounted) return;
   // On the Files tab itself a folder has one Pin, to its Pinned section;
   // keeping it first in a list it already heads would mean nothing.
   final bool onFilesTab =
@@ -148,6 +153,11 @@ Future<void> showEntryActions(
             onTab ? 'Remove from Files tab' : 'Add to Files tab',
           ),
       ],
+      if (entry.isFolder)
+        SheetChoice<String>(
+          'hide',
+          hidden ? 'Show in Photos' : 'Hide from Photos',
+        ),
       const SheetChoice<String>('rename', 'Rename'),
       const SheetChoice<String>('move', 'Move to…'),
       const SheetChoice<String>('copy', 'Copy to…'),
@@ -204,6 +214,16 @@ Future<void> showEntryActions(
           onTop ? 'Unpinned ${entry.name}' : 'Pinned ${entry.name} to the top',
         );
       }
+    case 'hide':
+      await ref.read(hiddenFoldersProvider.notifier).toggle(entry.path);
+      if (context.mounted) {
+        showToast(
+          context,
+          hidden
+              ? '${entry.name} is back in Photos'
+              : '${entry.name} is hidden from Photos',
+        );
+      }
     case 'tab':
       await ref.read(filesTabPinsProvider.notifier).toggle(entry.path);
       if (context.mounted) {
@@ -243,6 +263,7 @@ Future<void> followRenamed(
   await providers.read(topPinsProvider.notifier).follow(from, to);
   await providers.read(filesTabPinsProvider.notifier).follow(from, to);
   await providers.read(fileSortsProvider.notifier).follow(from, to);
+  await providers.read(hiddenFoldersProvider.notifier).follow(from, to);
   await followAlbums(providers, await _albumsMoved(from, to));
   final String? root = providers.read(storageRootProvider).value;
   if (root != null) {

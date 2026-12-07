@@ -37,6 +37,14 @@ class PhotoManagerRepository implements MediaRepository {
     ],
   )..needTitle = true;
 
+  /// SQL keeping out every file inside [folders] (full paths). It matches
+  /// on `_data`, the file's full path, which MediaStore still answers in a
+  /// query; a quote in a folder name is doubled for SQL.
+  static String notInside(List<String> folders) => <String>[
+    for (final String f in folders)
+      "COALESCE(instr(_data, '${'$f/'.replaceAll("'", "''")}'), 0) != 1",
+  ].join(' AND ');
+
   static String _typeWhere(MediaKind kind) => switch (kind) {
     MediaKind.photos => 'media_type = 1',
     MediaKind.videos => 'media_type = 3',
@@ -94,7 +102,10 @@ class PhotoManagerRepository implements MediaRepository {
   }
 
   @override
-  Future<List<AssetEntity>> library(MediaKind kind) => _query(kind, '');
+  Future<List<AssetEntity>> library(
+    MediaKind kind, {
+    List<String> hiddenFolders = const <String>[],
+  }) => _query(kind, notInside(hiddenFolders));
 
   @override
   Future<List<AssetEntity>> favourites() =>

@@ -44,7 +44,12 @@ abstract interface class MediaRepository {
   /// Lets a user on limited access add more items to what fotos can see.
   Future<void> pickMoreForLimitedAccess();
 
-  Future<List<AssetEntity>> library(MediaKind kind);
+  /// Everything of [kind], leaving out what is inside [hiddenFolders]
+  /// (full paths) and the folders within them.
+  Future<List<AssetEntity>> library(
+    MediaKind kind, {
+    List<String> hiddenFolders = const <String>[],
+  });
   Future<List<Album>> albums();
   Future<List<AssetEntity>> albumItems(Album album);
   Future<List<AssetEntity>> favourites();

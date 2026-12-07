@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:photo_manager/photo_manager.dart';
 
+import 'hidden_folders.dart';
 import 'media_repository.dart';
 import 'photo_manager_repository.dart';
 
@@ -65,10 +66,21 @@ Future<List<T>> _withAccess<T>(Ref ref, Future<List<T>> Function() load) async {
   return load();
 }
 
-final libraryProvider = FutureProvider.family<List<AssetEntity>, MediaKind>(
-  (Ref ref, MediaKind kind) =>
-      _withAccess(ref, () => ref.read(mediaRepositoryProvider).library(kind)),
-);
+/// The Photos and Videos tabs. Folders hidden from Photos are left out of
+/// the Photos tab only; their videos still show under Videos.
+final libraryProvider = FutureProvider.family<List<AssetEntity>, MediaKind>((
+  Ref ref,
+  MediaKind kind,
+) async {
+  final List<String> hidden = kind == MediaKind.photos
+      ? await ref.watch(hiddenFoldersProvider.future)
+      : const <String>[];
+  return _withAccess(
+    ref,
+    () =>
+        ref.read(mediaRepositoryProvider).library(kind, hiddenFolders: hidden),
+  );
+});
 
 final FutureProvider<List<Album>> albumsProvider = FutureProvider<List<Album>>(
   (Ref ref) =>
