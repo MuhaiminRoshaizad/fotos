@@ -126,6 +126,9 @@ Future<void> showEntryActions(
   for (final Gallery g in await ref.read(galleriesProvider.future)) {
     if (key != null && g.folder == key) following = g;
   }
+  final String? usual = zip != null && !zip.takeout
+      ? await _usualTarget(ref, p.dirname(entry.path))
+      : null;
   if (!context.mounted) return;
   // On the Files tab itself a folder has one Pin, to its Pinned section;
   // keeping it first in a list it already heads would mean nothing.
@@ -146,6 +149,9 @@ Future<void> showEntryActions(
         const SheetChoice<String>('takeout', 'Import from Google Takeout'),
       if (zip != null && !zip.takeout) ...const <SheetChoice<String>>[
         SheetChoice<String>('viewContents', 'View contents'),
+      ],
+      if (usual != null) SheetChoice<String>('usual', _usualLabel(usual)),
+      if (zip != null && !zip.takeout) ...const <SheetChoice<String>>[
         SheetChoice<String>('extractHere', 'Extract here'),
         SheetChoice<String>('extractTo', 'Extract to…'),
       ],
@@ -195,6 +201,8 @@ Future<void> showEntryActions(
           queryParameters: <String, String>{'path': entry.path},
         ).toString(),
       );
+    case 'usual':
+      await _extract(context, ref, entry, usual!);
     case 'extractHere':
       await _extract(context, ref, entry, p.dirname(entry.path));
     case 'extractTo':
@@ -208,6 +216,10 @@ Future<void> showEntryActions(
         action: 'Extract here',
       );
       if (dir != null && context.mounted) {
+        await ref
+            .read(extractTargetsProvider.notifier)
+            .remember(p.dirname(entry.path), dir);
+        if (!context.mounted) return;
         await _extract(context, ref, entry, dir);
       }
     case 'openWith':
@@ -294,6 +306,7 @@ Future<void> followRenamed(
   await providers.read(filesTabPinsProvider.notifier).follow(from, to);
   await providers.read(fileSortsProvider.notifier).follow(from, to);
   await providers.read(hiddenFoldersProvider.notifier).follow(from, to);
+  await providers.read(extractTargetsProvider.notifier).follow(from, to);
   await followAlbums(providers, await _albumsMoved(from, to));
   final String? root = providers.read(storageRootProvider).value;
   if (root != null) {
@@ -614,6 +627,33 @@ Future<bool> deleteEntries(
 
 /// Extracts into a new folder named after the ZIP, inside [parent]. Photos
 /// and videos inside are scanned, so the folder shows up in Albums.
+/// Where a ZIP from [from] usually goes: the folder the last one from there
+/// was extracted to, or else the folder of a followed gallery with the same
+/// name (comics/source/Haikyuu to comics/album/Haikyuu). Null when neither
+/// is there any more or the only one is [from] itself.
+Future<String?> _usualTarget(WidgetRef ref, String from) async {
+  final String? kept = (await ref.read(extractTargetsProvider.future))[from];
+  final List<String> named = <String>[
+    for (final Gallery g in await ref.read(galleriesProvider.future))
+      if (g.folder != null && p.basename(g.folder!) == p.basename(from))
+        g.folder!,
+  ];
+  final String? root = named.isEmpty
+      ? null
+      : await ref.read(storageRootProvider.future);
+  final List<String> candidates = <String>[
+    ?kept,
+    for (final String f in named) p.joinAll(<String>[root!, ...f.split('/')]),
+  ];
+  for (final String dir in candidates) {
+    if (dir != from && await Directory(dir).exists()) return dir;
+  }
+  return null;
+}
+
+/// "Extract to Haikyuu".
+String _usualLabel(String dir) => 'Extract to ${p.basename(dir)}';
+
 Future<void> _extract(
   BuildContext context,
   WidgetRef ref,
@@ -701,19 +741,22 @@ Future<bool> extractEntries(
 ) async {
   if (zips.isEmpty) return false;
   final String from = p.dirname(zips.first.path);
+  final String? usual = await _usualTarget(ref, from);
+  if (!context.mounted) return false;
   final String? choice = await showActionSheet<String>(
     context,
     title: zips.length == 1
         ? 'Extract ${zips.single.name}'
         : 'Extract ${Fmt.count(zips.length, 'ZIP')}',
     message: 'Each ZIP goes into a folder of its own name.',
-    choices: const <SheetChoice<String>>[
-      SheetChoice<String>('here', 'Extract here'),
-      SheetChoice<String>('to', 'Extract to…'),
+    choices: <SheetChoice<String>>[
+      if (usual != null) SheetChoice<String>('usual', _usualLabel(usual)),
+      const SheetChoice<String>('here', 'Extract here'),
+      const SheetChoice<String>('to', 'Extract to…'),
     ],
   );
   if (choice == null || !context.mounted) return false;
-  String dir = from;
+  String dir = choice == 'usual' ? usual! : from;
   if (choice == 'to') {
     final String root = await ref.read(storageRootProvider.future);
     if (!context.mounted) return false;
@@ -726,6 +769,8 @@ Future<bool> extractEntries(
     );
     if (picked == null || !context.mounted) return false;
     dir = picked;
+    await ref.read(extractTargetsProvider.notifier).remember(from, dir);
+    if (!context.mounted) return false;
   }
   final String what = zips.length == 1
       ? zips.single.name

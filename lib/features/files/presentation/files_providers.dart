@@ -241,6 +241,50 @@ final fileSortsProvider = AsyncNotifierProvider<FileSortsNotifier, FileSorts>(
   FileSortsNotifier.new,
 );
 
+/// Where ZIPs from each folder were last extracted to, by folder path, so
+/// the next one from there (a new chapter) can go straight to the same place.
+class ExtractTargetsNotifier extends AsyncNotifier<Map<String, String>> {
+  static const String _key = 'files.extractTargets';
+
+  @override
+  Future<Map<String, String>> build() async {
+    final String? raw = await ref.watch(preferencesProvider).getString(_key);
+    if (raw == null) return const <String, String>{};
+    return (jsonDecode(raw) as Map<String, Object?>).map(
+      (String k, Object? v) => MapEntry<String, String>(k, v! as String),
+    );
+  }
+
+  Map<String, String> get _now => state.value ?? const <String, String>{};
+
+  Future<void> _save(Map<String, String> next) async {
+    state = AsyncData<Map<String, String>>(next);
+    await ref.read(preferencesProvider).setString(_key, jsonEncode(next));
+  }
+
+  Future<void> remember(String from, String to) =>
+      _save(<String, String>{..._now, from: to});
+
+  /// Keeps both ends through a rename or move of [from] to [to].
+  Future<void> follow(String from, String to) async {
+    String moved(String path) => path == from
+        ? to
+        : path.startsWith('$from/')
+        ? '$to${path.substring(from.length)}'
+        : path;
+    final Map<String, String> next = <String, String>{
+      for (final MapEntry<String, String> e in _now.entries)
+        moved(e.key): moved(e.value),
+    };
+    if (!mapEquals(next, _now)) await _save(next);
+  }
+}
+
+final extractTargetsProvider =
+    AsyncNotifierProvider<ExtractTargetsNotifier, Map<String, String>>(
+      ExtractTargetsNotifier.new,
+    );
+
 /// What is typed in a folder's search field, by folder path. Held here, not
 /// in the field's widget, because the bar above the list needs it too:
 /// Select all must select what the search is showing.

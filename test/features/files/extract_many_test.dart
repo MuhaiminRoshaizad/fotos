@@ -10,6 +10,8 @@ import 'package:fotos/features/files/presentation/file_actions.dart';
 import 'package:fotos/features/files/presentation/files_providers.dart';
 import 'package:fotos/features/files/presentation/files_selection.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 FileEntry _entry(String dir, String name, {bool folder = false}) => FileEntry(
   path: p.join(dir, name),
@@ -24,6 +26,8 @@ void main() {
   final List<MethodCall> extracts = <MethodCall>[];
 
   setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     dir = Directory.systemTemp.createTempSync('extract_many');
     extracts.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
