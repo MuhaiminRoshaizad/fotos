@@ -2,6 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/media/media_providers.dart';
+import '../../../core/media/media_repository.dart';
+import '../../../core/media/read_mode.dart';
 import '../../../core/storage/preferences.dart';
 import 'album_prefs.dart';
 
@@ -17,6 +20,7 @@ class Gallery {
     required this.name,
     this.albumIds = const <String>[],
     this.order = AlbumsOrder.standard,
+    this.folder,
   });
 
   final String id;
@@ -26,15 +30,22 @@ class Gallery {
   /// How the albums inside are ordered.
   final AlbumsOrder order;
 
+  /// The folder it follows, as a [readingKey] ("comics/album/Haikyuu"):
+  /// every album inside it joins by itself, so a new chapter needs no
+  /// adding. Null for a gallery whose albums are picked by hand.
+  final String? folder;
+
   Gallery copyWith({
     String? name,
     List<String>? albumIds,
     AlbumsOrder? order,
+    String? folder,
   }) => Gallery(
     id: id,
     name: name ?? this.name,
     albumIds: albumIds ?? this.albumIds,
     order: order ?? this.order,
+    folder: folder ?? this.folder,
   );
 
   Map<String, Object> toJson() => <String, Object>{
@@ -42,6 +53,7 @@ class Gallery {
     'name': name,
     'albums': albumIds,
     'order': order.encode(),
+    'folder': ?folder,
   };
 
   static Gallery fromJson(Map<String, Object?> m) => Gallery(
@@ -54,7 +66,41 @@ class Gallery {
     order: m['order'] == null
         ? AlbumsOrder.standard
         : AlbumsOrder.decode(m['order']! as String),
+    folder: m['folder'] as String?,
   );
+}
+
+/// [galleries] with every album of [albums] that sits inside a followed
+/// folder added to the gallery following it, and taken out of any other.
+/// The same list when nothing joined, so callers can skip saving.
+List<Gallery> adoptFollowed(List<Gallery> galleries, List<Album> albums) {
+  final Map<String, List<String>> joining = <String, List<String>>{};
+  for (final Album a in albums) {
+    final String? rel = a.cover?.relativePath;
+    if (rel == null) continue;
+    final String key = readingKey(rel);
+    for (final Gallery g in galleries) {
+      final String? f = g.folder;
+      if (f == null || g.albumIds.contains(a.id)) continue;
+      if (key == f || key.startsWith('$f/')) {
+        (joining[g.id] ??= <String>[]).add(a.id);
+      }
+    }
+  }
+  if (joining.isEmpty) return galleries;
+  final Set<String> moving = <String>{
+    for (final List<String> ids in joining.values) ...ids,
+  };
+  return <Gallery>[
+    for (final Gallery g in galleries)
+      g.copyWith(
+        albumIds: <String>[
+          for (final String id in g.albumIds)
+            if (!moving.contains(id)) id,
+          ...?joining[g.id],
+        ],
+      ),
+  ];
 }
 
 /// The gallery [albumId] is in, if any. An album is in one gallery at most.
@@ -73,10 +119,32 @@ class GalleriesNotifier extends AsyncNotifier<List<Gallery>> {
   Future<List<Gallery>> build() async {
     final String? raw = await ref.watch(preferencesProvider).getString(_key);
     if (raw == null) return const <Gallery>[];
-    return <Gallery>[
+    final List<Gallery> saved = <Gallery>[
       for (final Object? g in jsonDecode(raw) as List<Object?>)
         Gallery.fromJson(g! as Map<String, Object?>),
     ];
+    if (!saved.any((Gallery g) => g.folder != null)) return saved;
+    final List<Album>? albums = _followAlbums();
+    return albums == null ? saved : adoptFollowed(saved, albums);
+  }
+
+  bool _following = false;
+
+  /// From now on, adds a followed folder's new albums each time the albums
+  /// are read. Only galleries following a folder need the album list, so
+  /// the rest never ask for it. Returns the albums already read, if any.
+  List<Album>? _followAlbums() {
+    if (!_following) {
+      _following = true;
+      ref.listen(albumsProvider, (_, AsyncValue<List<Album>> next) {
+        final List<Album>? albums = next.value;
+        final List<Gallery>? now = state.value;
+        if (albums == null || now == null) return;
+        final List<Gallery> adopted = adoptFollowed(now, albums);
+        if (!identical(adopted, now)) _save(adopted);
+      });
+    }
+    return ref.read(albumsProvider).value;
   }
 
   List<Gallery> get _now => state.value ?? const <Gallery>[];
@@ -118,6 +186,43 @@ class GalleriesNotifier extends AsyncNotifier<List<Gallery>> {
       Gallery(id: id, name: name, albumIds: albumIds),
     ]);
     return id;
+  }
+
+  /// Makes a gallery named [name] that follows [folder] (a [readingKey]),
+  /// with the albums inside it now, in name order as chapters are read.
+  /// Returns its id.
+  Future<String> follow(String name, String folder) async {
+    final String id = await create(name, const <String>[]);
+    final List<Gallery> withFolder = <Gallery>[
+      for (final Gallery g in _now)
+        g.id == id
+            ? g.copyWith(
+                folder: folder,
+                order: const AlbumsOrder(AlbumsOrderBy.name),
+              )
+            : g,
+    ];
+    final List<Album>? albums = _followAlbums();
+    await _save(
+      albums == null ? withFolder : adoptFollowed(withFolder, albums),
+    );
+    return id;
+  }
+
+  /// Keeps a followed folder renamed or moved from [from] to [to], or one
+  /// inside it; both are [readingKey]s.
+  Future<void> followFolder(String from, String to) async {
+    String? moved(String? f) => f == null
+        ? null
+        : f == from
+        ? to
+        : f.startsWith('$from/')
+        ? '$to${f.substring(from.length)}'
+        : f;
+    if (!_now.any((Gallery g) => moved(g.folder) != g.folder)) return;
+    await _save(<Gallery>[
+      for (final Gallery g in _now) g.copyWith(folder: moved(g.folder)),
+    ]);
   }
 
   /// Puts [albumIds] into gallery [id], taking them out of any other one.

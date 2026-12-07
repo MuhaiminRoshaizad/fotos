@@ -31,8 +31,12 @@ class GalleryScreen extends ConsumerWidget {
     final Gallery? g = gallery;
     final AsyncValue<List<Album>> albums = ref.watch(albumsProvider);
     final double bottom = bottomClearance(context);
+    final String? folder = g?.folder;
     return LargeTitleScaffold(
       title: g?.name ?? '',
+      subtitle: folder == null
+          ? null
+          : 'Follows ${folder.split('/').join(' › ')}',
       trailing: g == null
           ? const <Widget>[]
           : <Widget>[

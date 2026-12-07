@@ -24,6 +24,8 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/sort_sheet.dart';
 import '../../../core/widgets/toast.dart';
 import '../../albums/data/album_prefs.dart';
+import '../../albums/data/galleries.dart';
+import '../../albums/presentation/album_tiles.dart' show galleryLocation;
 import '../../albums/presentation/albums_providers.dart';
 import '../../albums/presentation/follow_albums.dart';
 import '../domain/file_entry.dart';
@@ -116,6 +118,14 @@ Future<void> showEntryActions(
   final bool hidden = (await ref.read(
     hiddenFoldersProvider.future,
   )).contains(entry.path);
+  final String? root = ref.read(storageRootProvider).value;
+  final String? key = root == null || !entry.isFolder
+      ? null
+      : readingKey(p.split(p.relative(entry.path, from: root)).join('/'));
+  Gallery? following;
+  for (final Gallery g in await ref.read(galleriesProvider.future)) {
+    if (key != null && g.folder == key) following = g;
+  }
   if (!context.mounted) return;
   // On the Files tab itself a folder has one Pin, to its Pinned section;
   // keeping it first in a list it already heads would mean nothing.
@@ -153,6 +163,11 @@ Future<void> showEntryActions(
             onTab ? 'Remove from Files tab' : 'Add to Files tab',
           ),
       ],
+      if (key != null)
+        SheetChoice<String>(
+          'gallery',
+          following == null ? 'Make a gallery' : 'Open gallery',
+        ),
       if (entry.isFolder)
         SheetChoice<String>(
           'hide',
@@ -214,6 +229,21 @@ Future<void> showEntryActions(
           onTop ? 'Unpinned ${entry.name}' : 'Pinned ${entry.name} to the top',
         );
       }
+    case 'gallery':
+      final String id =
+          following?.id ??
+          await ref.read(galleriesProvider.notifier).follow(entry.name, key!);
+      if (!context.mounted) return;
+      if (following == null) {
+        showToast(
+          context,
+          'Made the gallery ${entry.name}',
+          actionLabel: 'Open',
+          onAction: () => context.push(galleryLocation(id)),
+        );
+      } else {
+        unawaited(context.push(galleryLocation(id)));
+      }
     case 'hide':
       await ref.read(hiddenFoldersProvider.notifier).toggle(entry.path);
       if (context.mounted) {
@@ -270,6 +300,12 @@ Future<void> followRenamed(
     await providers
         .read(readModesProvider.notifier)
         .follow(
+          readingKey(p.split(p.relative(from, from: root)).join('/')),
+          readingKey(p.split(p.relative(to, from: root)).join('/')),
+        );
+    await providers
+        .read(galleriesProvider.notifier)
+        .followFolder(
           readingKey(p.split(p.relative(from, from: root)).join('/')),
           readingKey(p.split(p.relative(to, from: root)).join('/')),
         );

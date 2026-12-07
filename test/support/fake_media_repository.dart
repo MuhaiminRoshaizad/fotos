@@ -74,8 +74,11 @@ class FakeMediaRepository implements MediaRepository {
     );
   }
 
+  /// What [albums] returns.
+  List<Album> albumList = const <Album>[];
+
   @override
-  Future<List<Album>> albums() => _load(<Album>[]);
+  Future<List<Album>> albums() => _load(albumList);
 
   @override
   Future<List<AssetEntity>> albumItems(Album album) => _load(items);
