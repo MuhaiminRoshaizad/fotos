@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show listEquals, mapEquals;
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/format/natural_sort.dart';
 import '../../../core/platform/native_channel.dart';
+import '../../../core/storage/path_list.dart';
 import '../../../core/storage/preferences.dart';
 import '../../albums/presentation/albums_providers.dart';
 import '../data/files_repository.dart';
@@ -107,48 +108,9 @@ Future<String?> _firstImageIn(String dir) async {
   return images.first;
 }
 
-/// Paths kept in preferences under [key], newest first, that follow their
-/// files and folders through renames and moves. A path that has since been
-/// deleted is left out by the pages that show it.
-abstract class PathPinsNotifier extends AsyncNotifier<List<String>> {
-  String get key;
-
-  @override
-  Future<List<String>> build() async =>
-      await ref.watch(preferencesProvider).getStringList(key) ??
-      const <String>[];
-
-  Future<void> _save(List<String> next) async {
-    state = AsyncData<List<String>>(next);
-    await ref.read(preferencesProvider).setStringList(key, next);
-  }
-
-  Future<void> toggle(String path) {
-    final List<String> now = state.value ?? const <String>[];
-    return _save(
-      now.contains(path)
-          ? (List<String>.of(now)..remove(path))
-          : <String>[path, ...now],
-    );
-  }
-
-  /// Keeps pins on something renamed or moved from [from] to [to]: its own
-  /// pin, and the pins of anything inside it when it is a folder.
-  Future<void> follow(String from, String to) async {
-    final List<String> now = state.value ?? const <String>[];
-    String moved(String path) => path == from
-        ? to
-        : path.startsWith('$from/')
-        ? '$to${path.substring(from.length)}'
-        : path;
-    final List<String> next = <String>[for (final String p in now) moved(p)];
-    if (!listEquals(next, now)) await _save(next);
-  }
-}
-
 /// Folders added to the Files tab ("Add to Files tab"), shown in its Pinned
 /// section wherever they sit. Kept under the key folder pins always used.
-class FilesTabPinsNotifier extends PathPinsNotifier {
+class FilesTabPinsNotifier extends PathListNotifier {
   @override
   String get key => 'files.pinned';
 }
@@ -161,7 +123,7 @@ final filesTabPinsProvider =
 /// Files and folders pinned to the top of their own folder ("Pin to top").
 /// They never reach the Files tab, so fifty favourite comics stay in their
 /// folder.
-class TopPinsNotifier extends PathPinsNotifier {
+class TopPinsNotifier extends PathListNotifier {
   @override
   String get key => 'files.top';
 
