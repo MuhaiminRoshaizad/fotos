@@ -5,11 +5,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/media_providers.dart';
+import 'package:fotos/core/media/media_repository.dart';
 import 'package:fotos/features/albums/data/galleries.dart';
 import 'package:fotos/features/files/domain/file_entry.dart';
 import 'package:fotos/features/files/presentation/file_actions.dart';
 import 'package:fotos/features/files/presentation/files_providers.dart';
 import 'package:path/path.dart' as p;
+import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
@@ -79,11 +81,14 @@ void main() {
   Future<ProviderContainer> openSheet(
     WidgetTester tester, {
     Future<void> Function(ProviderContainer c)? before,
+    FakeMediaRepository? media,
   }) async {
     final ProviderContainer c = ProviderContainer(
       overrides: [
         storageRootProvider.overrideWith((Ref ref) async => root.path),
-        mediaRepositoryProvider.overrideWithValue(FakeMediaRepository()),
+        mediaRepositoryProvider.overrideWithValue(
+          media ?? FakeMediaRepository(),
+        ),
       ],
     );
     addTearDown(c.dispose);
@@ -159,6 +164,55 @@ void main() {
     expect(targets, <String>[
       p.join(root.path, 'comics', 'album', 'Haikyuu', 'Ch 5'),
     ]);
+  });
+
+  testWidgets('on a comics shelf, the first chapter of a new series goes '
+      'into a folder of its own on the shelf, made for it', (
+    WidgetTester tester,
+  ) async {
+    Directory(
+      p.join(root.path, 'comics', 'album', 'Haikyuu'),
+    ).deleteSync(recursive: true);
+    await openSheet(
+      tester,
+      media: FakeMediaRepository()
+        ..albumList = <Album>[
+          Album(
+            id: '1',
+            name: 'Ch 001',
+            count: 1,
+            path: AssetPathEntity(id: '1', name: 'Ch 001'),
+            cover: AssetEntity(
+              id: 'c1',
+              typeInt: 1,
+              width: 1,
+              height: 1,
+              relativePath: 'comics/album/Berserk/Ch 001/',
+            ),
+          ),
+        ],
+      before: (ProviderContainer c) async {
+        await c.read(galleriesProvider.future);
+        await c
+            .read(galleriesProvider.notifier)
+            .follow('comics', 'comics/album');
+      },
+    );
+    await tester.tap(find.text('Extract to Haikyuu'));
+    for (int i = 0; i < 50 && targets.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(targets, <String>[
+      p.join(root.path, 'comics', 'album', 'Haikyuu', 'Ch 5'),
+    ]);
+    expect(
+      Directory(p.join(root.path, 'comics', 'album', 'Haikyuu')).existsSync(),
+      isTrue,
+    );
   });
 
   testWidgets('the folder last picked for this source comes first', (

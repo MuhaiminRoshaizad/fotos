@@ -11,6 +11,7 @@ import '../../../core/format/formatters.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/hidden_folders.dart';
 import '../../../core/media/media_providers.dart';
+import '../../../core/media/media_repository.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/media/reading_progress.dart';
 import '../../../core/platform/native_channel.dart';
@@ -610,25 +611,46 @@ Future<bool> deleteEntries(
 }
 
 /// Where a ZIP from [from] usually goes: the folder the last one from there
-/// was extracted to, or else the folder of a followed gallery with the same
-/// name (comics/source/Haikyuu to comics/album/Haikyuu). Null when neither
-/// is there any more or the only one is [from] itself.
+/// was extracted to, else the folder of a followed gallery with the same
+/// name (comics/source/Haikyuu to comics/album/Haikyuu), else a folder of
+/// that name on a comics shelf, made on the first extract
+/// (comics/source/Berserk to comics/album/Berserk). Null when none of
+/// these fits or the only one is [from] itself.
 Future<String?> _usualTarget(WidgetRef ref, String from) async {
   final String? kept = (await ref.read(extractTargetsProvider.future))[from];
+  final String name = p.basename(from);
+  final List<Gallery> galleries = await ref.read(galleriesProvider.future);
   final List<String> named = <String>[
-    for (final Gallery g in await ref.read(galleriesProvider.future))
-      if (g.folder != null && p.basename(g.folder!) == p.basename(from))
-        g.folder!,
+    for (final Gallery g in galleries)
+      if (g.folder != null && p.basename(g.folder!) == name) g.folder!,
   ];
-  final String? root = named.isEmpty
+  final List<Gallery> followed = <Gallery>[
+    for (final Gallery g in galleries)
+      if (g.folder != null) g,
+  ];
+  final List<Album> albums = followed.isEmpty
+      ? const <Album>[]
+      : await ref.read(albumsProvider.future);
+  final List<String> shelves = <String>[
+    for (final Gallery g in followed)
+      if (shelve(g.folder!, <Album>[
+        for (final Album a in albums)
+          if (g.albumIds.contains(a.id)) a,
+      ]).series.isNotEmpty)
+        '${g.folder!}/$name',
+  ];
+  final String? root = named.isEmpty && shelves.isEmpty
       ? null
       : await ref.read(storageRootProvider.future);
-  final List<String> candidates = <String>[
+  String abs(String key) => p.joinAll(<String>[root!, ...key.split('/')]);
+  for (final String dir in <String>[
     ?kept,
-    for (final String f in named) p.joinAll(<String>[root!, ...f.split('/')]),
-  ];
-  for (final String dir in candidates) {
+    for (final String f in named) abs(f),
+  ]) {
     if (dir != from && await Directory(dir).exists()) return dir;
+  }
+  for (final String f in shelves) {
+    if (abs(f) != from) return abs(f);
   }
   return null;
 }
@@ -648,6 +670,8 @@ Future<void> _extract(
   String dir,
 ) async {
   final NativeChannel native = ref.read(nativeChannelProvider);
+  // A new series' folder on a comics shelf is made by its first extract.
+  await Directory(dir).create(recursive: true);
   final Set<String> taken = await ref
       .read(filesRepositoryProvider)
       .namesIn(dir);
