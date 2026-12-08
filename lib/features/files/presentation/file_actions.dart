@@ -12,6 +12,7 @@ import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/hidden_folders.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/read_mode.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -20,6 +21,7 @@ import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/sort_sheet.dart';
 import '../../../core/widgets/toast.dart';
 import '../../albums/data/galleries.dart';
+import '../../albums/presentation/album_sheets.dart' show toggleRead;
 import '../../albums/presentation/album_tiles.dart' show galleryLocation;
 import '../../albums/presentation/albums_providers.dart';
 import '../domain/file_entry.dart';
@@ -118,6 +120,13 @@ Future<void> showEntryActions(
   final String? key = root == null || !entry.isFolder
       ? null
       : readingKeyAt(entry.path, root);
+  final bool chapter = readAsComic(
+    await ref.read(readModesProvider.future),
+    key,
+  );
+  final bool read =
+      chapter &&
+      ((await ref.read(readingProgressProvider.future))[key]?.read ?? false);
   Gallery? following;
   for (final Gallery g in await ref.read(galleriesProvider.future)) {
     if (key != null && g.folder == key) following = g;
@@ -170,6 +179,8 @@ Future<void> showEntryActions(
           'gallery',
           following == null ? 'Make a gallery' : 'Open gallery',
         ),
+      if (chapter)
+        SheetChoice<String>('read', read ? 'Mark as unread' : 'Mark as read'),
       if (entry.isFolder)
         SheetChoice<String>(
           'hide',
@@ -207,6 +218,8 @@ Future<void> showEntryActions(
           queryParameters: <String, String>{'path': entry.path},
         ).toString(),
       );
+    case 'read':
+      say(await toggleRead(ref, key!, entry.name));
     case 'viewContents':
       context.push(
         Uri(

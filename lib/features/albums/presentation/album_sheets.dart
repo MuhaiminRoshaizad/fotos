@@ -37,6 +37,7 @@ enum AlbumOption {
   gallery('Add to gallery', CupertinoIcons.rectangle_stack_badge_plus),
   cover('Change cover', CupertinoIcons.photo),
   sort('Sort', CupertinoIcons.arrow_up_arrow_down),
+  read('Mark as read', CupertinoIcons.checkmark_circle),
   delete('Delete album', CupertinoIcons.trash);
 
   const AlbumOption(this.label, this.icon);
@@ -44,21 +45,30 @@ enum AlbumOption {
   final String label;
   final IconData icon;
 
-  /// The label for an album that is [pinned] or [inGallery], or not.
-  String labelFor({required bool pinned, bool inGallery = false}) =>
-      switch (this) {
-        AlbumOption.pin when pinned => 'Unpin',
-        AlbumOption.gallery when inGallery => 'Remove from gallery',
-        _ => label,
-      };
+  /// The label for an album that is [pinned], [inGallery] or [read], or
+  /// not.
+  String labelFor({
+    required bool pinned,
+    bool inGallery = false,
+    bool read = false,
+  }) => switch (this) {
+    AlbumOption.pin when pinned => 'Unpin',
+    AlbumOption.gallery when inGallery => 'Remove from gallery',
+    AlbumOption.read when read => 'Mark as unread',
+    _ => label,
+  };
 
-  IconData iconFor({required bool pinned, bool inGallery = false}) =>
-      switch (this) {
-        AlbumOption.pin when pinned => CupertinoIcons.pin_slash,
-        AlbumOption.gallery when inGallery =>
-          CupertinoIcons.rectangle_stack_badge_minus,
-        _ => icon,
-      };
+  IconData iconFor({
+    required bool pinned,
+    bool inGallery = false,
+    bool read = false,
+  }) => switch (this) {
+    AlbumOption.pin when pinned => CupertinoIcons.pin_slash,
+    AlbumOption.read when read => CupertinoIcons.circle,
+    AlbumOption.gallery when inGallery =>
+      CupertinoIcons.rectangle_stack_badge_minus,
+    _ => icon,
+  };
 }
 
 /// Camera and Screenshots keep their folder names: the camera app and
@@ -66,11 +76,37 @@ enum AlbumOption {
 bool albumCanBeRenamed(Album album) =>
     !<String>{'camera', 'screenshots'}.contains(album.name.toLowerCase());
 
-/// The options [album]'s menu offers.
-List<AlbumOption> albumOptionsFor(Album album) => <AlbumOption>[
-  for (final AlbumOption o in AlbumOption.values)
-    if (o != AlbumOption.rename || albumCanBeRenamed(album)) o,
-];
+/// The options [album]'s menu offers; Mark as read only for a [chapter],
+/// a folder read as Pages or Strip.
+List<AlbumOption> albumOptionsFor(Album album, {bool chapter = false}) =>
+    <AlbumOption>[
+      for (final AlbumOption o in AlbumOption.values)
+        if ((o != AlbumOption.rename || albumCanBeRenamed(album)) &&
+            (o != AlbumOption.read || chapter))
+          o,
+    ];
+
+/// [album]'s folder as a [readingKey] when it is read as a comic, else
+/// null.
+Future<String?> chapterFolder(WidgetRef ref, Album album) async {
+  final String? folder = await ref.read(albumFolderProvider(album.id).future);
+  final Map<String, ReadMode> modes = await ref.read(readModesProvider.future);
+  return readAsComic(modes, folder) ? folder : null;
+}
+
+/// Marks [folder], named [name], read, or unread when it is read. Returns
+/// what the toast says.
+Future<String> toggleRead(WidgetRef ref, String folder, String name) async {
+  final ReadingProgressNotifier progress = ref.read(
+    readingProgressProvider.notifier,
+  );
+  final bool read =
+      (await ref.read(readingProgressProvider.future))[folder]?.read ?? false;
+  read
+      ? await progress.markUnread(<String>[folder])
+      : await progress.markRead(<String>[folder]);
+  return 'Marked $name as ${read ? 'unread' : 'read'}';
+}
 
 bool albumIsPinned(WidgetRef ref, Album album) =>
     (ref.read(albumPrefsProvider).value ?? const AlbumPrefs()).pinned.contains(
@@ -92,14 +128,22 @@ Future<Album?> showAlbumOptions(
         album.id,
       ) !=
       null;
+  final String? chapter = await chapterFolder(ref, album);
+  final bool read =
+      chapter != null &&
+      (ref.read(readingProgressProvider).value?[chapter]?.read ?? false);
+  if (!context.mounted) return null;
   final AlbumOption? choice = await showActionSheet<AlbumOption>(
     context,
     title: album.name,
     choices: <SheetChoice<AlbumOption>>[
-      for (final AlbumOption o in albumOptionsFor(album))
+      for (final AlbumOption o in albumOptionsFor(
+        album,
+        chapter: chapter != null,
+      ))
         SheetChoice<AlbumOption>(
           o,
-          o.labelFor(pinned: pinned, inGallery: inGallery),
+          o.labelFor(pinned: pinned, inGallery: inGallery, read: read),
           destructive: o == AlbumOption.delete,
         ),
     ],
@@ -147,6 +191,11 @@ Future<Album?> runAlbumOption(
       await showSortSheet(context, ref, album);
     case AlbumOption.delete:
       await deleteAlbum(context, ref, album);
+    case AlbumOption.read:
+      final String? folder = await chapterFolder(ref, album);
+      if (folder == null) return null;
+      final String told = await toggleRead(ref, folder, album.name);
+      if (context.mounted) showToast(context, told);
   }
   return null;
 }

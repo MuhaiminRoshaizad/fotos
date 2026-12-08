@@ -186,10 +186,7 @@ class ReadingProgressNotifier
 /// from a viewer's build, so it waits for the frame to end.
 void notePage(WidgetRef ref, String? folder, int page, int total) {
   if (folder == null || page < 0 || total <= 0) return;
-  if (readModeFor(ref.read(readModesProvider).value, folder) ==
-      ReadMode.photos) {
-    return;
-  }
+  if (!readAsComic(ref.read(readModesProvider).value, folder)) return;
   final ReadingProgressNotifier progress = ref.read(
     readingProgressProvider.notifier,
   );

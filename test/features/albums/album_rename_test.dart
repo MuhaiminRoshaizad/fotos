@@ -38,6 +38,20 @@ void main() {
     expect(albumOptionsFor(_album('CVR clips')), contains(AlbumOption.rename));
   });
 
+  test('only a chapter read as Pages or Strip offers Mark as read, and a '
+      'finished one offers Mark as unread', () {
+    expect(albumOptionsFor(_album('DCIM')), isNot(contains(AlbumOption.read)));
+    expect(
+      albumOptionsFor(_album('Ch 001'), chapter: true),
+      contains(AlbumOption.read),
+    );
+    expect(AlbumOption.read.labelFor(pinned: false), 'Mark as read');
+    expect(
+      AlbumOption.read.labelFor(pinned: false, read: true),
+      'Mark as unread',
+    );
+  });
+
   test('pin, cover and sort follow the album to its new id', () async {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();

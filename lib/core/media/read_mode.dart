@@ -55,6 +55,11 @@ ReadMode readModeFor(Map<String, ReadMode>? modes, String? folder) {
   return modes[folder] ?? modes[_besideKey(folder)] ?? ReadMode.photos;
 }
 
+/// Whether [folder] is read as a comic, in Pages or Strip: only then does it
+/// keep reading progress and offer Mark as read.
+bool readAsComic(Map<String, ReadMode>? modes, String? folder) =>
+    folder != null && readModeFor(modes, folder) != ReadMode.photos;
+
 /// Folders' reading modes by [readingKey], and for each parent the mode
 /// last chosen inside it.
 class ReadModesNotifier extends AsyncNotifier<Map<String, ReadMode>> {

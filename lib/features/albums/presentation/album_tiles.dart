@@ -9,6 +9,7 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/read_mode.dart';
 import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/selection/selection.dart';
@@ -238,11 +239,12 @@ class AlbumTile extends ConsumerWidget {
         null;
     final AssetEntity? cover = albumCover(ref, album, prefs);
     // Finding the album's folder is a call to Android, so skip it until
-    // something has been read.
+    // something has been read or read as a comic.
     final Map<String, ChapterProgress> reading =
         ref.watch(readingProgressProvider).value ??
         const <String, ChapterProgress>{};
-    final String? folder = reading.isEmpty
+    final Map<String, ReadMode>? modes = ref.watch(readModesProvider).value;
+    final String? folder = reading.isEmpty && (modes?.isEmpty ?? true)
         ? null
         : ref.watch(albumFolderProvider(album.id)).value;
     final ChapterProgress? progress = folder == null ? null : reading[folder];
@@ -266,11 +268,14 @@ class AlbumTile extends ConsumerWidget {
             'Select',
             CupertinoIcons.checkmark_circle,
           ),
-          for (final AlbumOption o in albumOptionsFor(album))
+          for (final AlbumOption o in albumOptionsFor(
+            album,
+            chapter: readAsComic(modes, folder),
+          ))
             LiftAction<Object>(
               o,
-              o.labelFor(pinned: pinned, inGallery: inGallery),
-              o.iconFor(pinned: pinned, inGallery: inGallery),
+              o.labelFor(pinned: pinned, inGallery: inGallery, read: read),
+              o.iconFor(pinned: pinned, inGallery: inGallery, read: read),
               destructive: o == AlbumOption.delete,
             ),
         ],

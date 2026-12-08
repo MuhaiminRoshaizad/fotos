@@ -92,4 +92,53 @@ void main() {
     expect(results, <String?>[null]);
     expect(find.text('Share'), findsNothing);
   });
+
+  testWidgets('a chapter album held near the bottom, with all eight rows, '
+      'fits above the navigation bar', (WidgetTester tester) async {
+    const double dpr = 2.625;
+    tester.view.physicalSize = const Size(412 * dpr, 915 * dpr);
+    tester.view.devicePixelRatio = dpr;
+    tester.view.padding = const FakeViewPadding(bottom: 48 * dpr);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48 * dpr);
+    addTearDown(tester.view.reset);
+    const List<String> rows = <String>[
+      'Select',
+      'Pin to top',
+      'Rename',
+      'Add to gallery',
+      'Change cover',
+      'Sort',
+      'Mark as read',
+      'Delete album',
+    ];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (BuildContext context) => TextButton(
+              onPressed: () => showLiftMenu<String>(
+                context,
+                from: const Rect.fromLTWH(212, 640, 180, 180),
+                aspectRatio: 1,
+                preview: const ColoredBox(color: Colors.teal),
+                actions: <LiftAction<String>>[
+                  for (final String r in rows)
+                    LiftAction<String>(r, r, CupertinoIcons.circle),
+                ],
+              ),
+              child: const Text('hold'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('hold'));
+    await tester.pumpAndSettle();
+    const double barTop = 915 - 48;
+    expect(tester.getTopLeft(find.text('Select')).dy, greaterThan(0));
+    expect(
+      tester.getBottomLeft(find.text('Delete album')).dy,
+      lessThan(barTop),
+    );
+  });
 }
