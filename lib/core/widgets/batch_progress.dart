@@ -111,10 +111,24 @@ class _BatchDialog extends StatelessWidget {
   final List<String>? names;
   final ValueNotifier<_Batch> state;
 
+  /// A single item that reports its own progress counts that instead.
+  Widget _bar(_Batch b) {
+    final (int, int)? part = total <= 1 ? b.part : null;
+    final int done = part?.$1 ?? b.done;
+    final int of = part?.$2 ?? total;
+    return BatchBar(
+      value: of <= 1 ? null : done / of,
+      count: of <= 1
+          ? null
+          : done >= of
+          ? 'Finishing…'
+          : '${done + 1} of $of',
+      name: names != null && b.done < total ? names![b.done] : null,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final ColorScheme cs = Theme.of(context).colorScheme;
-    final bool still = MediaQuery.disableAnimationsOf(context);
     return ValueListenableBuilder<_Batch>(
       valueListenable: state,
       builder: (BuildContext context, _Batch b, _) {
@@ -129,65 +143,21 @@ class _BatchDialog extends StatelessWidget {
                 ? 'Couldn\'t finish'
                 : '${b.failed} of $total failed',
           ),
-          content: Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.md),
-            // One height for both states, so the dialog doesn't resize as
-            // the bar gives way to the tick.
-            child: SizedBox(
-              height: 62,
-              child: AnimatedSwitcher(
-                duration: still ? Duration.zero : AppMotion.medium,
-                switchInCurve: Curves.easeOutBack,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (Widget child, Animation<double> a) =>
-                    FadeTransition(
-                      opacity: a,
-                      child: ScaleTransition(
-                        scale: Tween<double>(begin: 0.5, end: 1).animate(a),
-                        child: child,
-                      ),
-                    ),
-                child: b.finished
-                    ? Icon(
-                        ok
-                            ? CupertinoIcons.checkmark_circle_fill
-                            : CupertinoIcons.exclamationmark_circle_fill,
-                        key: const ValueKey<String>('outcome'),
-                        size: 48,
-                        color: ok ? cs.primary : cs.error,
-                        semanticLabel: ok ? 'Finished' : 'Finished with errors',
-                      )
-                    : _Bar(
-                        key: const ValueKey<String>('bar'),
-                        done: b.part != null && total <= 1
-                            ? b.part!.$1
-                            : b.done,
-                        total: b.part != null && total <= 1
-                            ? b.part!.$2
-                            : total,
-                        name: names != null && b.done < total
-                            ? names![b.done]
-                            : null,
-                      ),
-              ),
-            ),
-          ),
+          content: BatchContent(finished: b.finished, ok: ok, bar: _bar(b)),
         );
       },
     );
   }
 }
 
-class _Bar extends StatelessWidget {
-  const _Bar({
-    super.key,
-    required this.done,
-    required this.total,
-    required this.name,
-  });
+/// How far a batch has got: a bar filling to [value] (running without one
+/// when null), with an optional [count] ("3 of 12") and the [name] of what
+/// is in hand beneath it.
+class BatchBar extends StatelessWidget {
+  const BatchBar({super.key, required this.value, this.count, this.name});
 
-  final int done;
-  final int total;
+  final double? value;
+  final String? count;
   final String? name;
 
   @override
@@ -199,11 +169,11 @@ class _Bar extends StatelessWidget {
       children: <Widget>[
         ClipRRect(
           borderRadius: BorderRadius.circular(AppRadii.pill),
-          child: total <= 1
+          child: value == null
               ? LinearProgressIndicator(minHeight: 6, backgroundColor: track)
               // The bar glides to each new count instead of jumping.
               : TweenAnimationBuilder<double>(
-                  tween: Tween<double>(end: done / total),
+                  tween: Tween<double>(end: value),
                   duration: AppMotion.medium,
                   curve: Curves.easeOut,
                   builder: (_, double v, _) => LinearProgressIndicator(
@@ -214,9 +184,9 @@ class _Bar extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: AppSpacing.sm),
-        if (total > 1)
+        if (count != null)
           Text(
-            done >= total ? 'Finishing…' : '${done + 1} of $total',
+            count!,
             style: const TextStyle(
               fontFeatures: <FontFeature>[FontFeature.tabularFigures()],
             ),
@@ -229,6 +199,72 @@ class _Bar extends StatelessWidget {
             style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
           ),
       ],
+    );
+  }
+}
+
+/// A batch dialog's body: [bar] while it runs, then the tick (or the
+/// warning, when not [ok]) once [finished], springing in over it.
+class BatchContent extends StatelessWidget {
+  const BatchContent({
+    super.key,
+    required this.finished,
+    required this.ok,
+    required this.bar,
+  });
+
+  final bool finished;
+  final bool ok;
+  final Widget bar;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool still = MediaQuery.disableAnimationsOf(context);
+    // The bar's two lines of text grow with the user's text size, read at
+    // the size they are set in; the bar itself and the gap don't.
+    final double grow = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      // One height for both states, so the dialog doesn't resize as the bar
+      // gives way to the tick.
+      child: SizedBox(
+        height: 6 + AppSpacing.sm + 48 * grow,
+        child: AnimatedSwitcher(
+          duration: still ? Duration.zero : AppMotion.medium,
+          switchInCurve: Curves.easeOutBack,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (Widget child, Animation<double> a) =>
+              FadeTransition(
+                opacity: a,
+                child: ScaleTransition(
+                  scale: Tween<double>(begin: 0.5, end: 1).animate(a),
+                  child: child,
+                ),
+              ),
+          child: finished
+              ? _Outcome(key: const ValueKey<String>('outcome'), ok: ok)
+              : KeyedSubtree(key: const ValueKey<String>('bar'), child: bar),
+        ),
+      ),
+    );
+  }
+}
+
+class _Outcome extends StatelessWidget {
+  const _Outcome({super.key, required this.ok});
+
+  final bool ok;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme cs = Theme.of(context).colorScheme;
+    return Icon(
+      ok
+          ? CupertinoIcons.checkmark_circle_fill
+          : CupertinoIcons.exclamationmark_circle_fill,
+      size: 48,
+      color: ok ? cs.primary : cs.error,
+      semanticLabel: ok ? 'Finished' : 'Finished with errors',
     );
   }
 }
