@@ -76,13 +76,13 @@ class FileJobService : Service() {
         notifications.createNotificationChannel(
             NotificationChannel(CHANNEL, "Moving and extracting files", NotificationManager.IMPORTANCE_LOW),
         )
-        startForeground(ONGOING, progress(0, ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        startForeground(ONGOING, progress(0, 0.0, ""), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         wake = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "fotos:files")
             .apply { acquire(6 * 60 * 60 * 1000L) }
         val w = FileWork(applicationContext, job.kind, job.tasks) { done, part, name ->
             FileJob.progress(done, part, name)
-            main.post { show(done, name) }
+            main.post { show(done, part, name) }
         }
         work = w
         val id = System.currentTimeMillis()
@@ -109,12 +109,12 @@ class FileJobService : Service() {
     }
 
     /** The notification follows each new task, and otherwise once a second. */
-    private fun show(done: Int, name: String) {
+    private fun show(done: Int, part: Double, name: String) {
         val now = SystemClock.uptimeMillis()
         if (done == shownDone && now - shownAt < 1000) return
         shownDone = done
         shownAt = now
-        notifications.notify(ONGOING, progress(done, name))
+        notifications.notify(ONGOING, progress(done, part, name))
     }
 
     private fun finish(id: Long, kind: String, results: List<Map<String, Any?>>, cancelled: Boolean) {
@@ -135,7 +135,7 @@ class FileJobService : Service() {
         stopSelf()
     }
 
-    private fun progress(done: Int, name: String): Notification {
+    private fun progress(done: Int, part: Double, name: String): Notification {
         val finishing = done >= total
         val verb = labels["verb"] ?: ""
         return Notification.Builder(this, CHANNEL)
@@ -148,7 +148,8 @@ class FileJobService : Service() {
                 },
             )
             .setContentText(name.ifEmpty { labels["what"] ?: "" })
-            .setProgress(total, done, finishing)
+            // Counted in thousandths so one big folder still moves the bar.
+            .setProgress(1000, ((done + part) * 1000 / total).toInt().coerceIn(0, 1000), finishing)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(Notification.CATEGORY_PROGRESS)
