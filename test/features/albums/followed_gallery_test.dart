@@ -182,6 +182,73 @@ void main() {
     expect(find.text('Open gallery'), findsOneWidget);
   });
 
+  testWidgets("a series folder on a comics shelf offers its page, so its "
+      'chapters are never pulled off the shelf', (WidgetTester tester) async {
+    final ProviderContainer c = ProviderContainer(
+      overrides: [
+        storageRootProvider.overrideWith((Ref ref) async => '/root'),
+        mediaRepositoryProvider.overrideWithValue(
+          FakeMediaRepository()
+            ..albumList = <Album>[
+              _album('1', 'comics/album/Haikyuu/Ch 001'),
+              _album('2', 'comics/album/Loose'),
+            ],
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    await tester.runAsync(() async {
+      await c.read(galleriesProvider.future);
+      await c.read(galleriesProvider.notifier).follow('comics', 'comics/album');
+    });
+    Future<void> more(String name) async {
+      final FileEntry folder = FileEntry(
+        path: '/root/comics/album/$name',
+        name: name,
+        kind: FileKind.folder,
+        size: 0,
+        modified: DateTime(2026, 12, 7),
+      );
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: c,
+          child: MaterialApp(
+            key: ValueKey<String>(name),
+            theme: buildAppTheme(Brightness.dark),
+            home: Consumer(
+              builder: (BuildContext context, WidgetRef ref, _) {
+                ref.watch(storageRootProvider);
+                return Scaffold(
+                  body: TextButton(
+                    onPressed: () => showEntryActions(context, ref, folder),
+                    child: const Text('More'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('More'));
+      // The shelf's albums are read before the sheet opens.
+      for (int i = 0; i < 50 && find.text('Rename').evaluate().isEmpty; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+    }
+
+    await more('Haikyuu');
+    expect(find.text('Open gallery'), findsOneWidget);
+    expect(find.text('Make a gallery'), findsNothing);
+    // A plain album in the shelf's folder is not a series.
+    await more('Loose');
+    expect(find.text('Make a gallery'), findsOneWidget);
+  });
+
   testWidgets('taking over a hand-made gallery says so, by its own name', (
     WidgetTester tester,
   ) async {

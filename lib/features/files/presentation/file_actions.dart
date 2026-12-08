@@ -129,8 +129,28 @@ Future<void> showEntryActions(
       chapter &&
       ((await ref.read(readingProgressProvider.future))[key]?.read ?? false);
   Gallery? following;
-  for (final Gallery g in await ref.read(galleriesProvider.future)) {
+  String? series;
+  final List<Gallery> galleries = await ref.read(galleriesProvider.future);
+  for (final Gallery g in galleries) {
     if (key != null && g.folder == key) following = g;
+  }
+  // A series on a comics shelf opens its page there; making it a gallery
+  // of its own would take its chapters off the shelf.
+  final int cut = key?.lastIndexOf('/') ?? -1;
+  if (following == null && cut > 0) {
+    final String parent = key!.substring(0, cut);
+    for (final Gallery g in galleries) {
+      if (g.folder != parent) continue;
+      final List<Album> albums = await ref.read(albumsProvider.future);
+      final Shelf shelf = shelve(parent, <Album>[
+        for (final Album a in albums)
+          if (g.albumIds.contains(a.id)) a,
+      ]);
+      if (shelf.series.containsKey(entry.name)) {
+        following = g;
+        series = entry.name;
+      }
+    }
   }
   final String? usual = zip != null && !zip.takeout
       ? await _usualTarget(ref, p.dirname(entry.path))
@@ -265,7 +285,7 @@ Future<void> showEntryActions(
       say(onTop ? 'Unpinned ${entry.name}' : 'Pinned ${entry.name} to the top');
     case 'gallery':
       if (following != null) {
-        unawaited(context.push(galleryLocation(following.id)));
+        unawaited(context.push(galleryLocation(following.id, series: series)));
         return;
       }
       final GoRouter? router = GoRouter.maybeOf(context);
