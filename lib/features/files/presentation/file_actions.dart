@@ -186,6 +186,23 @@ Future<void> showEntryActions(
     ],
   );
   if (choice == null || !context.mounted) return;
+  // The folder list can be rebuilt while an action runs (it is after any
+  // change to the folder), taking this row with it; the toast must not go
+  // with it.
+  final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+  void say(
+    String message, {
+    bool failed = false,
+    String? actionLabel,
+    VoidCallback? onAction,
+  }) => showToast(
+    context,
+    message,
+    failed: failed,
+    actionLabel: actionLabel,
+    onAction: onAction,
+    overlay: overlay,
+  );
   switch (choice) {
     case 'takeout':
       context.push(
@@ -235,57 +252,61 @@ Future<void> showEntryActions(
       await shareEntries(context, <FileEntry>[entry]);
     case 'top':
       await ref.read(topPinsProvider.notifier).toggle(entry.path);
-      if (context.mounted) {
-        showToast(
-          context,
-          onTop ? 'Unpinned ${entry.name}' : 'Pinned ${entry.name} to the top',
-        );
-      }
+      say(onTop ? 'Unpinned ${entry.name}' : 'Pinned ${entry.name} to the top');
     case 'gallery':
-      final List<Gallery> before = await ref.read(galleriesProvider.future);
-      final String id =
-          following?.id ??
-          await ref.read(galleriesProvider.notifier).follow(entry.name, key!);
-      if (!context.mounted) return;
-      if (following == null) {
-        final Gallery? taken = before
-            .where((Gallery g) => g.id == id)
-            .firstOrNull;
-        showToast(
-          context,
-          taken == null
-              ? 'Made the gallery ${entry.name}'
-              : '${taken.name} now follows ${entry.name}',
-          actionLabel: 'Open',
-          onAction: () => context.push(galleryLocation(id)),
-        );
-      } else {
-        unawaited(context.push(galleryLocation(id)));
+      if (following != null) {
+        unawaited(context.push(galleryLocation(following.id)));
+        return;
       }
+      final GoRouter? router = GoRouter.maybeOf(context);
+      final List<Gallery> before = await ref.read(galleriesProvider.future);
+      if (!context.mounted) return;
+      String? id;
+      await runBatch<FileEntry>(
+        context,
+        verb: 'Setting up',
+        doneVerb: 'Set up',
+        what: 'the gallery',
+        items: <FileEntry>[entry],
+        // Quick unless the albums are still being read.
+        show: ref.read(albumsProvider).isLoading,
+        each: (_) async => id = await ref
+            .read(galleriesProvider.notifier)
+            .follow(entry.name, key!),
+      );
+      final String? made = id;
+      if (made == null) {
+        say('Couldn\'t make the gallery ${entry.name}.', failed: true);
+        return;
+      }
+      final Gallery? taken = before
+          .where((Gallery g) => g.id == made)
+          .firstOrNull;
+      say(
+        taken == null
+            ? 'Made the gallery ${entry.name}'
+            : '${taken.name} now follows ${entry.name}',
+        actionLabel: 'Open',
+        onAction: () => router?.push(galleryLocation(made)),
+      );
     case 'hide':
       await ref.read(hiddenFoldersProvider.notifier).toggle(entry.path);
-      if (context.mounted) {
-        showToast(
-          context,
-          hidden
-              ? '${entry.name} is back in Photos'
-              : '${entry.name} is hidden from Photos',
-        );
-      }
+      say(
+        hidden
+            ? '${entry.name} is back in Photos'
+            : '${entry.name} is hidden from Photos',
+      );
     case 'tab':
       await ref.read(filesTabPinsProvider.notifier).toggle(entry.path);
-      if (context.mounted) {
-        showToast(
-          context,
-          onTab
-              ? (onFilesTab
-                    ? 'Unpinned ${entry.name}'
-                    : 'Removed ${entry.name} from the Files tab')
-              : (onFilesTab
-                    ? 'Pinned ${entry.name}'
-                    : 'Added ${entry.name} to the Files tab'),
-        );
-      }
+      say(
+        onTab
+            ? (onFilesTab
+                  ? 'Unpinned ${entry.name}'
+                  : 'Removed ${entry.name} from the Files tab')
+            : (onFilesTab
+                  ? 'Pinned ${entry.name}'
+                  : 'Added ${entry.name} to the Files tab'),
+      );
     case 'rename':
       await _rename(context, ref, entry);
     case 'move':

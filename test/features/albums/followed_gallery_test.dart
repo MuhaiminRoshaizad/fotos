@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -165,6 +167,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Open gallery'), findsNothing);
     await tester.tap(find.text('Make a gallery'));
+    // The progress shows its tick for a moment before it closes.
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
     final List<Gallery> made = c.read(galleriesProvider).value!;
     expect(made.single.name, 'Haikyuu');
@@ -242,10 +246,87 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
     }
     expect(c.read(galleriesProvider).value!.single.name, 'Haikyu!!');
     expect(find.text('Haikyu!! now follows Haikyuu'), findsOneWidget);
     await tester.pumpAndSettle(const Duration(seconds: 5));
   });
+
+  testWidgets('while the albums reload, Make a gallery shows its progress, '
+      'and says it is done even when the row it came from is gone', (
+    WidgetTester tester,
+  ) async {
+    final _SlowAlbums repo = _SlowAlbums()
+      ..albumList = <Album>[_album('1', 'comics/album/Haikyuu/Ch 001')];
+    final ProviderContainer c = ProviderContainer(
+      overrides: [
+        storageRootProvider.overrideWith((Ref ref) async => '/root'),
+        mediaRepositoryProvider.overrideWithValue(repo),
+      ],
+    );
+    addTearDown(c.dispose);
+    final FileEntry folder = FileEntry(
+      path: '/root/comics/album/Haikyuu',
+      name: 'Haikyuu',
+      kind: FileKind.folder,
+      size: 0,
+      modified: DateTime(2026, 12, 7),
+    );
+    final ValueNotifier<bool> rowShown = ValueNotifier<bool>(true);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.dark),
+          home: Scaffold(
+            body: ValueListenableBuilder<bool>(
+              valueListenable: rowShown,
+              builder: (_, bool shown, _) => shown
+                  ? Consumer(
+                      builder: (BuildContext context, WidgetRef ref, _) {
+                        ref.watch(storageRootProvider);
+                        return TextButton(
+                          onPressed: () =>
+                              showEntryActions(context, ref, folder),
+                          child: const Text('More'),
+                        );
+                      },
+                    )
+                  : const SizedBox(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make a gallery'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Setting up the gallery'), findsOneWidget);
+
+    // The folder list reloads after a move, so the row is built anew.
+    rowShown.value = false;
+    await tester.pump();
+    repo.gate.complete();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(find.text('Made the gallery Haikyuu'), findsOneWidget);
+    expect(find.text('Setting up the gallery'), findsNothing);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+}
+
+/// Albums that stay loading until [gate] opens, as they do while the
+/// phone is still taking in a large move.
+class _SlowAlbums extends FakeMediaRepository {
+  final Completer<void> gate = Completer<void>();
+
+  @override
+  Future<List<Album>> albums() async {
+    await gate.future;
+    return super.albums();
+  }
 }
