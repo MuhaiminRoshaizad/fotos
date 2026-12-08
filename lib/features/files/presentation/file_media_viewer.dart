@@ -11,6 +11,7 @@ import 'package:video_player/video_player.dart';
 import '../../../app/work_rings.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/media/read_mode.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/video/playback_watch.dart';
 import '../../viewer/presentation/strip_viewer.dart';
@@ -78,6 +79,14 @@ class _FileMediaViewerState extends ConsumerState<FileMediaViewer> {
   /// Tells [FileMediaViewer.onShow] once about each item come to, after the
   /// frame, so the folder scrolls in its own layout.
   void _show(FileEntry e) {
+    // Read, not watched: the strip calls this outside a build.
+    final List<FileEntry> pictures = _pictures;
+    notePage(
+      ref,
+      _folderIn(ref.read(storageRootProvider).value),
+      pictures.indexOf(e),
+      pictures.length,
+    );
     final ValueChanged<FileEntry>? onShow = widget.onShow;
     if (onShow == null || e.path == _shown) return;
     _shown = e.path;
@@ -89,8 +98,9 @@ class _FileMediaViewerState extends ConsumerState<FileMediaViewer> {
       if (e.kind == FileKind.image) e,
   ];
 
-  String? get _folder {
-    final String? root = ref.watch(storageRootProvider).value;
+  String? get _folder => _folderIn(ref.watch(storageRootProvider).value);
+
+  String? _folderIn(String? root) {
     if (root == null || widget.items.isEmpty) return null;
     // Joined with / on any platform, as Albums writes it.
     return readingKey(

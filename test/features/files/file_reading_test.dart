@@ -5,11 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/read_mode.dart';
+import 'package:fotos/core/media/reading_progress.dart';
 import 'package:fotos/features/files/domain/file_entry.dart';
 import 'package:fotos/features/files/presentation/file_media_viewer.dart';
 import 'package:fotos/features/files/presentation/files_providers.dart';
 import 'package:fotos/features/viewer/presentation/strip_viewer.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 /// A 1x1 grey PNG.
 final List<int> _pixel = base64Decode(
@@ -56,6 +59,8 @@ void main() {
   });
 
   Future<void> open(WidgetTester tester, ReadMode mode) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -87,6 +92,12 @@ void main() {
     }
     final PageView view = tester.widget(find.byType(PageView));
     expect(view.controller!.page, 1);
+    // The page reached is kept for the chapter, as in Albums.
+    final ChapterProgress? kept = ProviderScope.containerOf(
+      tester.element(find.byType(FileMediaViewer)),
+    ).read(readingProgressProvider).value?['Comic/Album/Iron Orchard'];
+    expect(kept?.page, 1);
+    expect(kept?.total, 3);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

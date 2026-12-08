@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/read_mode.dart';
+import 'package:fotos/core/media/reading_progress.dart';
 import 'package:fotos/features/viewer/presentation/strip_viewer.dart';
 import 'package:fotos/features/viewer/presentation/viewer_screen.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -87,6 +88,46 @@ void main() {
     await tester.tapAt(const Offset(30, 400));
     await settle(tester);
     expect(page(tester), 0);
+    await finish(tester);
+  });
+
+  Map<String, ChapterProgress> progress(WidgetTester tester) =>
+      ProviderScope.containerOf(
+        tester.element(find.byType(ViewerScreen)),
+      ).read(readingProgressProvider).value ??
+      const <String, ChapterProgress>{};
+
+  testWidgets('read as Pages, each page reached is kept for the chapter and '
+      'the last one finishes it', (WidgetTester tester) async {
+    await open(tester, ReadMode.pages);
+    expect(progress(tester)['Comic/Album/Iron Orchard']?.page, 1);
+    await tester.tapAt(const Offset(370, 400));
+    await settle(tester);
+    final ChapterProgress p = progress(tester)['Comic/Album/Iron Orchard']!;
+    expect(p.page, 2);
+    expect(p.total, 3);
+    expect(p.read, isTrue);
+    await finish(tester);
+  });
+
+  testWidgets('read as a strip, the page on screen is kept', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, ReadMode.strip);
+    expect(progress(tester)['Comic/Album/Iron Orchard']?.page, 1);
+    await finish(tester);
+  });
+
+  testWidgets('a folder looked through as photos keeps no progress', (
+    WidgetTester tester,
+  ) async {
+    await open(tester, ReadMode.photos);
+    await tester.drag(
+      find.byType(ExtendedImageGesturePageView),
+      const Offset(-300, 0),
+    );
+    await settle(tester);
+    expect(progress(tester), isEmpty);
     await finish(tester);
   });
 

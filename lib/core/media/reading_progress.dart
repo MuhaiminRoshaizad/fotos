@@ -1,10 +1,12 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show immutable, mapEquals;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../storage/path_moves.dart';
 import '../storage/preferences.dart';
+import 'read_mode.dart';
 
 /// How far a chapter (a folder of pages) has been read.
 @immutable
@@ -100,6 +102,16 @@ class ReadingProgressNotifier
   Map<String, ChapterProgress> get _now =>
       state.value ?? const <String, ChapterProgress>{};
 
+  /// Waits for the stored progress, so a change made while it still loads
+  /// is not overwritten by it.
+  Future<void> _loaded() async {
+    try {
+      await future;
+    } on Object {
+      // Unreadable progress starts afresh.
+    }
+  }
+
   Future<void> _save(Map<String, ChapterProgress> next) async {
     state = AsyncData<Map<String, ChapterProgress>>(next);
     await ref
@@ -115,12 +127,11 @@ class ReadingProgressNotifier
 
   /// [page] (from 0) of [total] in [folder] is on show. The last page
   /// finishes the chapter.
-  Future<void> seen(String folder, int page, int total) {
+  Future<void> seen(String folder, int page, int total) async {
+    await _loaded();
     final ChapterProgress? was = _now[folder];
-    if (was != null && was.page == page && was.total == total) {
-      return Future<void>.value();
-    }
-    return _save(<String, ChapterProgress>{
+    if (was != null && was.page == page && was.total == total) return;
+    await _save(<String, ChapterProgress>{
       ..._now,
       folder: ChapterProgress(
         page: page,
@@ -132,9 +143,10 @@ class ReadingProgressNotifier
   }
 
   /// Marks [folders] finished; their last page seen stays as it was.
-  Future<void> markRead(Iterable<String> folders) {
+  Future<void> markRead(Iterable<String> folders) async {
+    await _loaded();
     final DateTime at = ref.read(readingClockProvider)();
-    return _save(<String, ChapterProgress>{
+    await _save(<String, ChapterProgress>{
       ..._now,
       for (final String f in folders)
         f: ChapterProgress(
@@ -147,9 +159,10 @@ class ReadingProgressNotifier
   }
 
   /// Forgets [folders]' progress, so they read as never opened.
-  Future<void> markUnread(Iterable<String> folders) {
+  Future<void> markUnread(Iterable<String> folders) async {
+    await _loaded();
     final Set<String> gone = folders.toSet();
-    return _save(<String, ChapterProgress>{
+    await _save(<String, ChapterProgress>{
       for (final MapEntry<String, ChapterProgress> e in _now.entries)
         if (!gone.contains(e.key)) e.key: e.value,
     });
@@ -158,12 +171,31 @@ class ReadingProgressNotifier
   /// Keeps progress on folders renamed or moved ([moves], old readingKey
   /// to new), and on the folders inside them.
   Future<void> follow(Map<String, String> moves) async {
+    await _loaded();
     final Map<String, ChapterProgress> next = <String, ChapterProgress>{
       for (final MapEntry<String, ChapterProgress> e in _now.entries)
         movedPath(e.key, moves): e.value,
     };
     if (!mapEquals(next, _now)) await _save(next);
   }
+}
+
+/// Keeps [page] (from 0) of [total] as the place reached in [folder], when
+/// the folder is read as Pages or Strip. A folder looked through as photos,
+/// such as the camera's, keeps no progress and never shows as read. Called
+/// from a viewer's build, so it waits for the frame to end.
+void notePage(WidgetRef ref, String? folder, int page, int total) {
+  if (folder == null || page < 0 || total <= 0) return;
+  if (readModeFor(ref.read(readModesProvider).value, folder) ==
+      ReadMode.photos) {
+    return;
+  }
+  final ReadingProgressNotifier progress = ref.read(
+    readingProgressProvider.notifier,
+  );
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => progress.seen(folder, page, total),
+  );
 }
 
 final readingProgressProvider =

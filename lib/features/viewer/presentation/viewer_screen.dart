@@ -21,6 +21,7 @@ import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/media/read_mode.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../video_editor/presentation/video_editor_screen.dart';
 import 'details_sheet.dart';
 import 'video_page.dart';
@@ -124,6 +125,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// was reached (a swipe, the filmstrip, a delete, the strip). After the
   /// frame: the grid scrolls in its own layout, not in the middle of ours.
   void _show(AssetEntity e) {
+    if (widget.args.folder != null) {
+      final List<AssetEntity> pictures = <AssetEntity>[
+        for (final AssetEntity i in _items)
+          if (i.type != AssetType.video) i,
+      ];
+      notePage(ref, widget.args.folder, pictures.indexOf(e), pictures.length);
+    }
     final ValueChanged<AssetEntity>? onShow = widget.args.onShow;
     if (onShow == null || e.id == _shown) return;
     _shown = e.id;
