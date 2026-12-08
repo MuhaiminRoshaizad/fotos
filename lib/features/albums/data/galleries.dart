@@ -103,6 +103,25 @@ List<Gallery> adoptFollowed(List<Gallery> galleries, List<Album> albums) {
   ];
 }
 
+/// The one gallery that follows no folder and holds every album inside
+/// [folder] (a [readingKey]) that is in any gallery, if there is one.
+Gallery? holderOf(List<Gallery> galleries, List<Album> albums, String folder) {
+  Gallery? holder;
+  for (final Album a in albums) {
+    final String? rel = a.cover?.relativePath;
+    if (rel == null) continue;
+    final String key = readingKey(rel);
+    if (key != folder && !key.startsWith('$folder/')) continue;
+    final Gallery? g = galleryOf(galleries, a.id);
+    if (g == null) continue;
+    if (g.folder != null || (holder != null && holder.id != g.id)) {
+      return null;
+    }
+    holder = g;
+  }
+  return holder;
+}
+
 /// The gallery [albumId] is in, if any. An album is in one gallery at most.
 Gallery? galleryOf(List<Gallery> galleries, String albumId) {
   for (final Gallery g in galleries) {
@@ -190,8 +209,22 @@ class GalleriesNotifier extends AsyncNotifier<List<Gallery>> {
 
   /// Makes a gallery named [name] that follows [folder] (a [readingKey]),
   /// with the albums inside it now, in name order as chapters are read.
+  /// When the albums inside already sit in one gallery made by hand, that
+  /// gallery follows the folder instead, keeping its name and order.
   /// Returns its id.
   Future<String> follow(String name, String folder) async {
+    _followAlbums();
+    final List<Album> inside = await ref.read(albumsProvider.future);
+    final Gallery? holder = holderOf(_now, inside, folder);
+    if (holder != null) {
+      await _save(
+        adoptFollowed(<Gallery>[
+          for (final Gallery g in _now)
+            g.id == holder.id ? g.copyWith(folder: folder) : g,
+        ], inside),
+      );
+      return holder.id;
+    }
     final String id = await create(name, const <String>[]);
     final List<Gallery> withFolder = <Gallery>[
       for (final Gallery g in _now)
@@ -202,10 +235,7 @@ class GalleriesNotifier extends AsyncNotifier<List<Gallery>> {
               )
             : g,
     ];
-    final List<Album>? albums = _followAlbums();
-    await _save(
-      albums == null ? withFolder : adoptFollowed(withFolder, albums),
-    );
+    await _save(adoptFollowed(withFolder, inside));
     return id;
   }
 

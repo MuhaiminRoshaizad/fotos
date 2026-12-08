@@ -242,14 +242,20 @@ Future<void> showEntryActions(
         );
       }
     case 'gallery':
+      final List<Gallery> before = await ref.read(galleriesProvider.future);
       final String id =
           following?.id ??
           await ref.read(galleriesProvider.notifier).follow(entry.name, key!);
       if (!context.mounted) return;
       if (following == null) {
+        final Gallery? taken = before
+            .where((Gallery g) => g.id == id)
+            .firstOrNull;
         showToast(
           context,
-          'Made the gallery ${entry.name}',
+          taken == null
+              ? 'Made the gallery ${entry.name}'
+              : '${taken.name} now follows ${entry.name}',
           actionLabel: 'Open',
           onAction: () => context.push(galleryLocation(id)),
         );

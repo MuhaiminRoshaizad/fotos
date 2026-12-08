@@ -58,6 +58,34 @@ void main() {
     expect(adoptFollowed(after, <Album>[]), same(after));
   });
 
+  test('a gallery made by hand from the chapters already inside the folder '
+      'takes the folder itself, keeping its name and order', () async {
+    final FakeMediaRepository repo = FakeMediaRepository()
+      ..albumList = <Album>[
+        _album('1', 'comics/album/Haikyuu/Ch 001'),
+        _album('2', 'comics/album/Haikyuu/Ch 002'),
+        _album('3', 'comics/album/Haikyuu/Ch 003'),
+      ];
+    final ProviderContainer c = ProviderContainer(
+      overrides: [mediaRepositoryProvider.overrideWithValue(repo)],
+    );
+    addTearDown(c.dispose);
+    c.listen(albumsProvider, (_, _) {});
+    await c.read(galleriesProvider.future);
+    final GalleriesNotifier galleries = c.read(galleriesProvider.notifier);
+    final String mine = await galleries.create('Haikyu!!', <String>['1', '2']);
+    await galleries.setOrder(mine, const AlbumsOrder(AlbumsOrderBy.count));
+
+    final String id = await galleries.follow('Haikyuu', 'comics/album/Haikyuu');
+    expect(id, mine);
+    final List<Gallery> now = c.read(galleriesProvider).value!;
+    expect(now, hasLength(1));
+    expect(now.single.name, 'Haikyu!!');
+    expect(now.single.folder, 'comics/album/Haikyuu');
+    expect(now.single.order.by, AlbumsOrderBy.count);
+    expect(now.single.albumIds, <String>['1', '2', '3']);
+  });
+
   test('a new chapter joins its series the next time the albums are read, '
       'and the gallery follows its folder through a rename', () async {
     final FakeMediaRepository repo = FakeMediaRepository()
@@ -148,5 +176,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Make a gallery'), findsNothing);
     expect(find.text('Open gallery'), findsOneWidget);
+  });
+
+  testWidgets('taking over a hand-made gallery says so, by its own name', (
+    WidgetTester tester,
+  ) async {
+    final ProviderContainer c = ProviderContainer(
+      overrides: [
+        storageRootProvider.overrideWith((Ref ref) async => '/root'),
+        mediaRepositoryProvider.overrideWithValue(
+          FakeMediaRepository()
+            ..albumList = <Album>[_album('1', 'comics/album/Haikyuu/Ch 001')],
+        ),
+      ],
+    );
+    addTearDown(c.dispose);
+    await tester.runAsync(() async {
+      await c.read(galleriesProvider.future);
+      await c.read(galleriesProvider.notifier).create('Haikyu!!', <String>[
+        '1',
+      ]);
+    });
+    final FileEntry folder = FileEntry(
+      path: '/root/comics/album/Haikyuu',
+      name: 'Haikyuu',
+      kind: FileKind.folder,
+      size: 0,
+      modified: DateTime(2026, 12, 7),
+    );
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          theme: buildAppTheme(Brightness.dark),
+          home: Consumer(
+            builder: (BuildContext context, WidgetRef ref, _) {
+              ref.watch(storageRootProvider);
+              return Scaffold(
+                body: TextButton(
+                  onPressed: () => showEntryActions(context, ref, folder),
+                  child: const Text('More'),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    // The galleries were saved outside the fake clock, so prefs answer late.
+    for (int i = 0; i < 50 && find.text('Cancel').evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Make a gallery'));
+    for (
+      int i = 0;
+      i < 50 && find.textContaining('follows').evaluate().isEmpty;
+      i++
+    ) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    expect(c.read(galleriesProvider).value!.single.name, 'Haikyu!!');
+    expect(find.text('Haikyu!! now follows Haikyuu'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 5));
   });
 }
