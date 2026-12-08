@@ -10,6 +10,7 @@ import '../../../core/media/hidden_folders.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/media/read_mode.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../albums/data/album_prefs.dart';
 import '../../albums/data/galleries.dart';
 import '../../albums/presentation/follow_albums.dart';
@@ -46,6 +47,7 @@ Future<void> followRenamed(
       key(m.key): key(m.value),
   };
   await providers.read(readModesProvider.notifier).follow(keys);
+  await providers.read(readingProgressProvider.notifier).follow(keys);
   await providers.read(galleriesProvider.notifier).followFolder(keys);
 }
 

@@ -13,6 +13,7 @@ import '../../../core/media/media_actions.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/media/read_mode.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../../core/media/empty_albums.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/batch_progress.dart';
@@ -230,6 +231,9 @@ Future<Album?> renameAlbum(
   await providers.read(readModesProvider.notifier).follow(<String, String>{
     readingKey(from): readingKey(target),
   });
+  await providers.read(readingProgressProvider.notifier).follow(
+    <String, String>{readingKey(from): readingKey(target)},
+  );
   // Android leaves the old folder behind, empty. A delete that isn't empty
   // fails and keeps it, as when other files or subfolders are still there.
   try {
@@ -278,6 +282,9 @@ Future<Album?> _renameCaseOnly(
   }
   if (ok) {
     await ref.read(readModesProvider.notifier).follow(<String, String>{
+      readingKey(relativePath): readingKey(renamedFolder(relativePath, name)),
+    });
+    await ref.read(readingProgressProvider.notifier).follow(<String, String>{
       readingKey(relativePath): readingKey(renamedFolder(relativePath, name)),
     });
   }
