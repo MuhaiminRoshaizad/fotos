@@ -3,6 +3,7 @@ package my.minned.fotos.widget
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -88,6 +89,13 @@ class FotosWidgetProvider : AppWidgetProvider() {
                     .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
             )
         }
+
+        /** Draws every fotos widget again, as the folders they skip change. */
+        fun refreshAll(context: Context) = refresh(
+            context,
+            AppWidgetManager.getInstance(context)
+                .getAppWidgetIds(ComponentName(context, FotosWidgetProvider::class.java)),
+        )
 
         private fun layoutFor(every: Int) = when {
             every >= 3600 -> R.layout.fotos_widget_hour

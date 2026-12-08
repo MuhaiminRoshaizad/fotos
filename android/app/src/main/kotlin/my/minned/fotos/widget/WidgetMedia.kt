@@ -72,6 +72,13 @@ object WidgetMedia {
             "favourites" -> { where.append(" AND ${M.IS_FAVORITE} = 1"); inList(M.BUCKET_ID, c.leaveOut, true) }
             else -> inList(M.BUCKET_ID, c.leaveOut, true)
         }
+        if (c.source != "albums") {
+            // _data, as the Photos tab filters: RELATIVE_PATH has no volume root.
+            for (f in WidgetConfig.hiddenFolders(context)) {
+                where.append(" AND COALESCE(instr(_data, ?), 0) != 1")
+                args.add("$f/")
+            }
+        }
         where.append(" AND ${M.IS_TRASHED} = 0 AND ${M.IS_PENDING} = 0")
         val projection = arrayOf(
             BaseColumns._ID, F.MEDIA_TYPE, M.DATE_TAKEN, M.DATE_ADDED, M.BUCKET_DISPLAY_NAME, M.DISPLAY_NAME, M.DURATION,

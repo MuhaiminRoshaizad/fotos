@@ -286,6 +286,13 @@ class NativeChannel {
       }) ??
       0;
 
+  /// Tells the home screen photo widgets which folders are hidden from
+  /// Photos (full paths), so widgets showing every picture skip them.
+  Future<void> setWidgetHiddenFolders(List<String> paths) =>
+      _channel.invokeMethod<void>('setWidgetHiddenFolders', <String, Object>{
+        'paths': paths,
+      });
+
   Future<Uint8List?> zipCover(String path, int px) =>
       _channel.invokeMethod<Uint8List>('zipCover', <String, Object>{
         'path': path,

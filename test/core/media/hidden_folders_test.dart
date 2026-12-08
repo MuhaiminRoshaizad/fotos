@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/hidden_folders.dart';
@@ -23,6 +24,33 @@ void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+  });
+
+  test('the home screen widget is told the hidden folders on launch and '
+      'after each change', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final List<Object?> told = <Object?>[];
+    const MethodChannel native = MethodChannel('my.minned.fotos/native');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(native, (MethodCall call) async {
+          if (call.method == 'setWidgetHiddenFolders') {
+            told.add((call.arguments as Map<Object?, Object?>)['paths']);
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(native, null),
+    );
+    final ProviderContainer c = ProviderContainer();
+    addTearDown(c.dispose);
+    await c.read(hiddenFoldersProvider.future);
+    await c.read(hiddenFoldersProvider.notifier).toggle('/sd/comics');
+    await Future<void>.delayed(Duration.zero);
+    expect(told, <Object?>[
+      <Object?>[],
+      <Object?>['/sd/comics'],
+    ]);
   });
 
   test('the query leaves out each folder by the start of its full path', () {

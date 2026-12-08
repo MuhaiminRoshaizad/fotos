@@ -41,6 +41,7 @@ data class WidgetConfig(
 
     companion object {
         private const val PREFS = "fotos_widgets"
+        private const val HIDDEN = "hiddenFolders"
 
         fun fromMap(m: Map<*, *>): WidgetConfig {
             fun str(k: String, d: String) = m[k] as? String ?: d
@@ -95,6 +96,22 @@ data class WidgetConfig(
                 changed += id
             }
             return changed
+        }
+
+        /**
+         * Folders hidden from the Photos tab, by full path. Widgets that show
+         * every picture, favourites or a day leave them out too; a widget
+         * showing chosen albums still shows what it was given.
+         */
+        fun hiddenFolders(context: Context): Set<String> =
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getStringSet(HIDDEN, null) ?: emptySet()
+
+        /** Keeps [paths] as the hidden folders. Returns whether they changed. */
+        fun setHiddenFolders(context: Context, paths: List<String>): Boolean {
+            val next = paths.toSet()
+            if (next == hiddenFolders(context)) return false
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putStringSet(HIDDEN, next).apply()
+            return true
         }
 
         fun delete(context: Context, id: Int) {

@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show listEquals, protected;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'path_moves.dart';
@@ -18,7 +18,13 @@ abstract class PathListNotifier extends AsyncNotifier<List<String>> {
   Future<void> _save(List<String> next) async {
     state = AsyncData<List<String>>(next);
     await ref.read(preferencesProvider).setStringList(key, next);
+    changed(next);
   }
+
+  /// Called with the paths after each change, for a list something
+  /// outside fotos also has to know.
+  @protected
+  void changed(List<String> paths) {}
 
   Future<void> toggle(String path) {
     final List<String> now = state.value ?? const <String>[];

@@ -132,6 +132,12 @@ class NativeChannel(
                 FotosWidgetProvider.refresh(activity, changed.toIntArray())
                 result.success(changed.size)
             }
+            "setWidgetHiddenFolders" -> {
+                if (WidgetConfig.setHiddenFolders(activity, call.argument<List<String>>("paths")!!)) {
+                    FotosWidgetProvider.refreshAll(activity)
+                }
+                result.success(null)
+            }
             "hasAllFilesAccess" -> result.success(FilesNative.hasAllFilesAccess())
             "openAllFilesAccessSettings" -> {
                 FilesNative.openAllFilesAccessSettings(activity)
