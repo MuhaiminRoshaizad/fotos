@@ -14,6 +14,7 @@ import 'package:fotos/features/albums/data/album_prefs.dart';
 import 'package:fotos/features/video_editor/domain/cut_plan.dart';
 import 'package:fotos/features/video_editor/presentation/save_job.dart';
 import 'package:fotos/features/video_editor/presentation/save_ring.dart';
+import 'package:fotos/core/widgets/work_ring.dart';
 import 'package:fotos/features/viewer/presentation/viewer_screen.dart';
 import 'package:photo_manager/photo_manager.dart';
 
@@ -155,7 +156,7 @@ void main() {
       'jumping at either end', (WidgetTester tester) async {
     final ProviderContainer c = await openSaving(tester);
     Rect ringIn(Finder f) => tester.getRect(
-      find.descendant(of: f, matching: find.byType(SaveRingIndicator)),
+      find.descendant(of: f, matching: find.byType(WorkRingIndicator)),
     );
     final Rect pillRing = ringIn(find.byType(SavePill));
     final AssetEntity photo = AssetEntity(
@@ -177,7 +178,7 @@ void main() {
         );
     // Every frame, the one ring on screen (the flying copy's mid-flight),
     // from the frame the flight starts on.
-    Rect flying() => tester.getRect(find.byType(SaveRingIndicator).last);
+    Rect flying() => tester.getRect(find.byType(WorkRingIndicator).last);
     await tester.pump();
     final List<Rect> there = <Rect>[
       flying(),

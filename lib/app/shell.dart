@@ -6,8 +6,10 @@ import '../core/haptics/app_haptics.dart';
 import '../core/selection/selection.dart';
 import '../core/theme/app_tokens.dart';
 import '../core/widgets/bottom_bar_space.dart';
+import '../features/files/presentation/file_job.dart';
 import '../features/video_editor/presentation/save_job.dart';
 import 'edit_tabs_sheet.dart';
+import 'file_job_pill.dart';
 import 'floating_nav.dart';
 import 'save_pill.dart';
 import 'tab_order.dart';
@@ -47,11 +49,17 @@ class AppShell extends ConsumerWidget {
     final bool savingHidden = ref.watch(
       saveJobProvider.select((SaveJob? j) => j?.hidden ?? false),
     );
+    final bool filesHidden = ref.watch(
+      fileJobProvider.select((FileJob? j) => j?.hidden ?? false),
+    );
     final double bottom =
         MediaQuery.paddingOf(context).bottom + AppNavMetrics.bottomGap;
-    // A save left to run in the background shows on every page, the pushed
-    // ones too; only selecting takes its place.
-    final bool pill = savingHidden && !sel.active;
+    // Work left to run in the background (a video save, a file job, or
+    // both) shows on every page, the pushed ones too; only selecting takes
+    // its place.
+    final bool savePill = savingHidden && !sel.active;
+    final bool filesPill = filesHidden && !sel.active;
+    final bool pill = savePill || filesPill;
     final bool bar = sel.active || onTab;
     return Scaffold(
       // The keyboard covers the tab bar, as on iOS; without this the bar
@@ -74,8 +82,19 @@ class AppShell extends ConsumerWidget {
                   switchInCurve: AppMotion.decelerate,
                   switchOutCurve: AppMotion.accelerate,
                   transitionBuilder: _rise,
-                  child: pill
+                  child: savePill
                       ? const SavePill(key: ValueKey<String>('save'))
+                      : const SizedBox.shrink(key: ValueKey<String>('none')),
+                ),
+                if (savePill && filesPill)
+                  const SizedBox(height: AppSpacing.sm),
+                AnimatedSwitcher(
+                  duration: AppMotion.medium,
+                  switchInCurve: AppMotion.decelerate,
+                  switchOutCurve: AppMotion.accelerate,
+                  transitionBuilder: _rise,
+                  child: filesPill
+                      ? const FileJobPill(key: ValueKey<String>('files'))
                       : const SizedBox.shrink(key: ValueKey<String>('none')),
                 ),
                 // The bar's room opens and closes smoothly, so the pill
