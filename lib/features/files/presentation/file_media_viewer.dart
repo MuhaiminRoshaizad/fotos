@@ -102,12 +102,7 @@ class _FileMediaViewerState extends ConsumerState<FileMediaViewer> {
 
   String? _folderIn(String? root) {
     if (root == null || widget.items.isEmpty) return null;
-    // Joined with / on any platform, as Albums writes it.
-    return readingKey(
-      p
-          .split(p.relative(p.dirname(widget.items.first.path), from: root))
-          .join('/'),
-    );
+    return readingKeyAt(p.dirname(widget.items.first.path), root);
   }
 
   @override

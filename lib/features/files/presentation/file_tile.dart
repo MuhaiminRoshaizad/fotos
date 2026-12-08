@@ -4,10 +4,13 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/media/read_mode.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/corner_badge.dart';
 import '../../../core/widgets/inset_group.dart';
 import '../../../core/widgets/motion.dart';
+import '../../../core/widgets/reading_marks.dart';
 import '../domain/file_entry.dart';
 import 'files_providers.dart';
 import 'file_thumb.dart';
@@ -49,15 +52,30 @@ class FileTile extends ConsumerWidget {
   /// comic or a document.
   static const double coverAspect = 3 / 4;
 
+  /// How far this folder has been read as a chapter, the same progress as
+  /// its album's.
+  ChapterProgress? _progress(WidgetRef ref) {
+    if (!entry.isFolder) return null;
+    final Map<String, ChapterProgress>? all = ref
+        .watch(readingProgressProvider)
+        .value;
+    final String? root = ref.watch(storageRootProvider).value;
+    if (all == null || all.isEmpty || root == null) return null;
+    return all[readingKeyAt(entry.path, root)];
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme cs = Theme.of(context).colorScheme;
     final bool selecting = selected != null;
     final bool on = selected ?? false;
+    final ChapterProgress? progress = _progress(ref);
     return Semantics(
       button: true,
       checked: selecting ? on : null,
-      label: pinned ? '${entry.name}, pinned' : entry.name,
+      label:
+          '${entry.name}${pinned ? ', pinned' : ''}'
+          '${readingLabel(progress)}',
       excludeSemantics: true,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -83,6 +101,8 @@ class FileTile extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  if (entry.isFolder && !selecting)
+                    ReadingMarks(progress: progress),
                   if (entry.kind == FileKind.zip)
                     Positioned(
                       right: 4,

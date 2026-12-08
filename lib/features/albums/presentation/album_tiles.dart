@@ -9,9 +9,11 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/selection/selection.dart';
 import '../../../core/widgets/lift_menu.dart';
+import '../../../core/widgets/reading_marks.dart';
 import '../../../core/widgets/select_check.dart';
 import '../data/album_prefs.dart';
 import '../data/galleries.dart';
@@ -235,6 +237,16 @@ class AlbumTile extends ConsumerWidget {
         ) !=
         null;
     final AssetEntity? cover = albumCover(ref, album, prefs);
+    // Finding the album's folder is a call to Android, so skip it until
+    // something has been read.
+    final Map<String, ChapterProgress> reading =
+        ref.watch(readingProgressProvider).value ??
+        const <String, ChapterProgress>{};
+    final String? folder = reading.isEmpty
+        ? null
+        : ref.watch(albumFolderProvider(album.id)).value;
+    final ChapterProgress? progress = folder == null ? null : reading[folder];
+    final bool read = progress?.read ?? false;
     // The cover lifts out of its square with the album's menu under it.
     Future<void> hold() async {
       final Object? choice = await showLiftMenu<Object>(
@@ -275,7 +287,7 @@ class AlbumTile extends ConsumerWidget {
       selected: selecting ? sel.ids.contains(album.id) : null,
       label:
           '${album.name}, ${Fmt.count(album.count, 'item')}'
-          '${pinned ? ', pinned' : ''}',
+          '${pinned ? ', pinned' : ''}${readingLabel(progress)}',
       name: album.name,
       count: Fmt.count(album.count, 'item'),
       onTap: selecting
@@ -295,9 +307,21 @@ class AlbumTile extends ConsumerWidget {
                 fit: StackFit.expand,
                 children: <Widget>[...old, ?current],
               ),
-              child: _coverImage(cover),
+              // A finished chapter's cover fades back, as read mail does.
+              child: AnimatedOpacity(
+                key: ValueKey<String>(cover.id),
+                opacity: read ? 0.55 : 1,
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : AppMotion.medium,
+                child: _coverImage(cover),
+              ),
             ),
           if (pinned) const _PinBadge(),
+          ReadingMarks(
+            progress: progress,
+            right: pinned ? 24 + AppSpacing.xs : 0,
+          ),
         ],
       ),
     );

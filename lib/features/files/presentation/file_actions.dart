@@ -117,7 +117,7 @@ Future<void> showEntryActions(
   final String? root = ref.read(storageRootProvider).value;
   final String? key = root == null || !entry.isFolder
       ? null
-      : readingKey(p.split(p.relative(entry.path, from: root)).join('/'));
+      : readingKeyAt(entry.path, root);
   Gallery? following;
   for (final Gallery g in await ref.read(galleriesProvider.future)) {
     if (key != null && g.folder == key) following = g;

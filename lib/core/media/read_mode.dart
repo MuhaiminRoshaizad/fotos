@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
 import '../storage/path_moves.dart';
 import '../storage/preferences.dart';
@@ -32,6 +33,11 @@ enum ReadMode {
 /// gets the same key whether it is opened as an album or from Files.
 String readingKey(String relativePath) =>
     relativePath.replaceAll(RegExp(r'^/+|/+$'), '');
+
+/// The [readingKey] of the folder at [path] in storage under [root], its
+/// parts joined with / on any platform, as Albums writes them.
+String readingKeyAt(String path, String root) =>
+    readingKey(p.split(p.relative(path, from: root)).join('/'));
 
 /// The key holding the mode last chosen for a folder inside [parent]: the
 /// parent's key with a slash after it, which no folder's own key can be.

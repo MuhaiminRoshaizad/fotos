@@ -40,8 +40,7 @@ Future<void> followRenamed(
   await followAlbums(providers, albums);
   final String? root = providers.read(storageRootProvider).value;
   if (root == null) return;
-  String key(String path) =>
-      readingKey(p.split(p.relative(path, from: root)).join('/'));
+  String key(String path) => readingKeyAt(path, root);
   final Map<String, String> keys = <String, String>{
     for (final MapEntry<String, String> m in moves.entries)
       key(m.key): key(m.value),
