@@ -2,17 +2,23 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:photo_manager/photo_manager.dart';
 
 import '../../../core/media/media_providers.dart';
+import '../../../core/media/chapters.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/entrance.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
 import '../data/galleries.dart';
+import 'albums_providers.dart';
+import 'continue_reading.dart';
 import 'album_selection.dart';
 import 'album_tiles.dart';
 import 'gallery_sheets.dart';
+import '../../viewer/presentation/viewer_screen.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 
 /// A gallery's albums, in the gallery's own order.
@@ -113,6 +119,10 @@ class GalleryScreen extends ConsumerWidget {
               child: CustomScrollView(
                 slivers: <Widget>[
                   SliverToBoxAdapter(child: header),
+                  if (folder != null)
+                    SliverToBoxAdapter(
+                      child: _Continue(series: folder, chapters: inside),
+                    ),
                   const SliverToBoxAdapter(
                     child: SizedBox(height: AppSpacing.sm),
                   ),
@@ -137,6 +147,74 @@ class GalleryScreen extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Continue reading for a gallery that follows [series], whose albums are
+/// its [chapters]; nothing before a chapter is read or after the last.
+class _Continue extends ConsumerWidget {
+  const _Continue({required this.series, required this.chapters});
+
+  final String series;
+  final List<Album> chapters;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ({String folder, int page})? to = continueAt(
+      ref.watch(readingProgressProvider).value ??
+          const <String, ChapterProgress>{},
+      series,
+      <String>[for (final Album a in chapters) a.name],
+    );
+    final String? name = to?.folder.substring(series.length + 1);
+    Album? album;
+    for (final Album a in chapters) {
+      if (a.name == name) album = a;
+    }
+    final Album? chapter = album;
+    final Duration time = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : AppMotion.medium;
+    if (to == null || chapter == null) {
+      return AnimatedSize(duration: time, child: const SizedBox(width: 0));
+    }
+    final List<AssetEntity>? items = ref
+        .watch(albumItemsProvider(chapter.id))
+        .value;
+    final List<AssetEntity> pictures = <AssetEntity>[
+      for (final AssetEntity e in items ?? const <AssetEntity>[])
+        if (e.type != AssetType.video) e,
+    ];
+    final int total = pictures.isEmpty
+        ? (ref.watch(readingProgressProvider).value?[to.folder]?.total ?? 0)
+        : pictures.length;
+    final int page = total == 0 ? 0 : to.page.clamp(0, total - 1);
+    return AnimatedSize(
+      duration: time,
+      curve: AppMotion.decelerate,
+      child: Padding(
+        padding: const EdgeInsets.only(top: AppSpacing.sm),
+        child: ContinueCard(
+          chapter: chapter.name,
+          page: page,
+          total: total,
+          cover: page < pictures.length ? pictures[page] : null,
+          onTap: () {
+            if (items == null || page >= pictures.length) return;
+            context.push(
+              '/viewer',
+              extra: ViewerArgs(
+                items: items,
+                index: items.indexOf(pictures[page]),
+                heroPrefix: 'continue-${chapter.id}',
+                folder: to.folder,
+                title: chapter.name,
+              ),
+            );
+          },
+        ),
+      ),
     );
   }
 }
