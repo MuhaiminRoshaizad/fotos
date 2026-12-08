@@ -37,7 +37,7 @@ enum AlbumOption {
   gallery('Add to gallery', CupertinoIcons.rectangle_stack_badge_plus),
   cover('Change cover', CupertinoIcons.photo),
   sort('Sort', CupertinoIcons.arrow_up_arrow_down),
-  read('Mark as read', CupertinoIcons.checkmark_circle),
+  read('Mark as read', CupertinoIcons.checkmark_alt),
   delete('Delete album', CupertinoIcons.trash);
 
   const AlbumOption(this.label, this.icon);
@@ -64,7 +64,7 @@ enum AlbumOption {
     bool read = false,
   }) => switch (this) {
     AlbumOption.pin when pinned => CupertinoIcons.pin_slash,
-    AlbumOption.read when read => CupertinoIcons.circle,
+    AlbumOption.read when read => CupertinoIcons.arrow_uturn_left,
     AlbumOption.gallery when inGallery =>
       CupertinoIcons.rectangle_stack_badge_minus,
     _ => icon,
