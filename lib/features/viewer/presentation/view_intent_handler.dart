@@ -9,8 +9,8 @@ import '../../../app/router.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/widgets/toast.dart';
-import '../../albums/presentation/albums_providers.dart';
 import 'viewer_screen.dart';
+import '../../../core/platform/native_channel.dart';
 
 /// The MediaStore id in a content://media/... address, if it is one.
 String? mediaStoreId(String uri) {

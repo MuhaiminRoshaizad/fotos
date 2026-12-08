@@ -29,6 +29,7 @@ import '../data/galleries.dart';
 import 'albums_providers.dart';
 import 'follow_albums.dart';
 import 'gallery_sheets.dart';
+import '../../../core/platform/native_channel.dart';
 
 /// What can be done to an album from its menu.
 enum AlbumOption {

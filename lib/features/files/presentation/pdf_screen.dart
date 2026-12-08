@@ -12,8 +12,8 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
 import '../../../core/widgets/viewer_glass.dart';
-import '../../albums/presentation/albums_providers.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
+import '../../../core/platform/native_channel.dart';
 
 final _pageCountProvider = FutureProvider.autoDispose.family<int, String>(
   (Ref ref, String path) => ref.read(nativeChannelProvider).pdfPageCount(path),

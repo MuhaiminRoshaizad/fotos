@@ -4,8 +4,6 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../features/albums/presentation/albums_providers.dart'
-    show nativeChannelProvider;
 import '../platform/native_channel.dart';
 
 /// A picture from a video: the moment it shows (ms) and JPEG bytes.

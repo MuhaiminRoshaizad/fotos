@@ -2,7 +2,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/platform/native_channel.dart';
-import '../../albums/presentation/albums_providers.dart';
 import '../domain/takeout_models.dart';
 
 /// The Takeout import, run natively (TakeoutImporter.kt) and reported here.

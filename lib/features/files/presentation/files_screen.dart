@@ -27,7 +27,6 @@ import '../../../core/widgets/inset_group.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
 import '../../../core/widgets/search_field.dart';
 import '../../../core/widgets/swipe_actions.dart';
-import '../../albums/presentation/albums_providers.dart';
 import '../data/files_repository.dart';
 import '../domain/file_entry.dart';
 import 'file_actions.dart';

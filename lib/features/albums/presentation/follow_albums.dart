@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/platform/native_channel.dart';
 import '../data/album_prefs.dart';
 import '../data/galleries.dart';
-import 'albums_providers.dart';
 
 /// Moves what is kept per album, its pin, cover, sort, place in a gallery
 /// and home screen widgets, from each old id in [moved] to its new one.

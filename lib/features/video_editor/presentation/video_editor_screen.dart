@@ -12,8 +12,6 @@ import '../../../core/video/video_session.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/toast.dart';
-import '../../albums/presentation/albums_providers.dart'
-    show nativeChannelProvider;
 import '../data/video_cutter.dart';
 import '../domain/crop_box.dart';
 import '../domain/cut_plan.dart';
@@ -22,6 +20,7 @@ import 'crop_view.dart';
 import 'cut_timeline.dart';
 import 'editor_controls.dart';
 import 'save_progress.dart';
+import '../../../core/platform/native_channel.dart';
 
 /// What the editor saved, and whether replacing the original was asked for.
 typedef EditOutcome = ({SavedEdit saved, bool askedToReplace});

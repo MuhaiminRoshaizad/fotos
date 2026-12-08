@@ -11,7 +11,6 @@ import 'package:skeletonizer/skeletonizer.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/media/media_actions.dart';
 import '../../../core/media/media_providers.dart';
-import '../../albums/presentation/albums_providers.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/entrance.dart';
@@ -21,6 +20,7 @@ import '../../files/domain/file_entry.dart';
 import '../../files/presentation/file_media_viewer.dart';
 import '../data/takeout_repository.dart';
 import '../domain/takeout_models.dart';
+import '../../../core/platform/native_channel.dart';
 
 /// Each possible duplicate side by side: the phone's copy and the Takeout
 /// copy. Removing the phone's copy goes through Android's trash, so it can

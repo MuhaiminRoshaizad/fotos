@@ -57,10 +57,6 @@ final sortedAlbumItemsProvider = FutureProvider.autoDispose
       );
     });
 
-final nativeChannelProvider = Provider<NativeChannel>(
-  (Ref ref) => const NativeChannel(),
-);
-
 /// Android's trash, soonest to expire first.
 final trashProvider = FutureProvider.autoDispose<List<TrashedItem>>((
   Ref ref,

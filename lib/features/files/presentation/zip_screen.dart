@@ -18,7 +18,6 @@ import '../../../core/widgets/entrance.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/toast.dart';
-import '../../albums/presentation/albums_providers.dart';
 import 'files_providers.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 

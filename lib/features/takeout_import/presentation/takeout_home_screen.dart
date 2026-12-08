@@ -15,11 +15,11 @@ import '../../../core/widgets/entrance.dart';
 import '../../../core/widgets/inset_group.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
 import '../../../core/widgets/toast.dart';
-import '../../albums/presentation/albums_providers.dart';
 import '../../files/presentation/files_providers.dart';
 import '../data/takeout_repository.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 import '../../../core/widgets/glide_back_physics.dart';
+import '../../../core/platform/native_channel.dart';
 
 /// Takeout ZIPs found in Download, newest first.
 final _takeoutZipsProvider = FutureProvider.autoDispose<List<File>>((

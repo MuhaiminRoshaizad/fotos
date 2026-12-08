@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Camera details read from a photo's EXIF.
 class CameraInfo {
@@ -460,3 +461,7 @@ class NotEnoughSpaceException implements Exception {
   const NotEnoughSpaceException(this.needed);
   final int needed;
 }
+
+final nativeChannelProvider = Provider<NativeChannel>(
+  (Ref ref) => const NativeChannel(),
+);

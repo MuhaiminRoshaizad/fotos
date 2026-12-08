@@ -13,7 +13,6 @@ import '../../../core/platform/native_channel.dart';
 import '../../../core/storage/path_list.dart';
 import '../../../core/storage/path_moves.dart';
 import '../../../core/storage/preferences.dart';
-import '../../albums/presentation/albums_providers.dart';
 import '../data/files_repository.dart';
 import '../domain/file_entry.dart';
 

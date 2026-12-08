@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/media_actions.dart';
 import 'package:fotos/core/media/media_providers.dart';
 import 'package:fotos/core/platform/native_channel.dart';
-import 'package:fotos/features/albums/presentation/albums_providers.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../../support/fake_media_repository.dart';

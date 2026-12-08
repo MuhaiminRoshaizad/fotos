@@ -10,9 +10,8 @@ import '../format/formatters.dart';
 import '../haptics/app_haptics.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/toast.dart';
-import '../../features/albums/presentation/albums_providers.dart'
-    show nativeChannelProvider;
 import 'media_providers.dart';
+import '../platform/native_channel.dart';
 
 /// The edits offered both in the viewer and on the selection bar, so each
 /// behaves the same wherever it is used.

@@ -4,12 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../albums/presentation/albums_providers.dart'
-    show nativeChannelProvider;
 import '../data/video_cutter.dart';
 import '../domain/crop_box.dart';
 import '../domain/cut_plan.dart';
 import '../domain/save_estimate.dart';
+import '../../../core/platform/native_channel.dart';
 
 /// The video save under way: the original's name, how far it has got, and
 /// whether it was hidden to run in the background, its end then told by

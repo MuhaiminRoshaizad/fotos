@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../features/albums/presentation/albums_providers.dart';
+import '../core/platform/native_channel.dart';
 
 /// The second half of the launch: fotos' flower, plucked apart over the
 /// app's first page.

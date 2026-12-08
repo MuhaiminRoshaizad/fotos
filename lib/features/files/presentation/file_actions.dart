@@ -24,7 +24,6 @@ import '../../../core/widgets/toast.dart';
 import '../../albums/data/galleries.dart';
 import '../../albums/presentation/album_sheets.dart' show toggleRead;
 import '../../albums/presentation/album_tiles.dart' show galleryLocation;
-import '../../albums/presentation/albums_providers.dart';
 import '../domain/file_entry.dart';
 import 'file_follow.dart';
 import 'file_job.dart';

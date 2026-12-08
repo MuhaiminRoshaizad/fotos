@@ -7,8 +7,6 @@ import 'package:path/path.dart' as p;
 
 import '../../../core/media/media_providers.dart';
 import '../../../core/platform/native_channel.dart';
-import '../../albums/presentation/albums_providers.dart'
-    show nativeChannelProvider;
 import 'file_follow.dart';
 import 'files_providers.dart';
 

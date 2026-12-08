@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/platform/native_channel.dart';
-import 'package:fotos/features/albums/presentation/albums_providers.dart';
 import 'package:fotos/features/files/presentation/files_screen.dart';
 
 class _FakeNative extends NativeChannel {

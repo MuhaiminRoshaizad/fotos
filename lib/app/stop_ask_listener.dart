@@ -6,8 +6,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/platform/native_channel.dart';
-import '../features/albums/presentation/albums_providers.dart'
-    show nativeChannelProvider;
 import 'router.dart' show rootNavigatorKey;
 
 /// Hears a notification's Stop... and asks in fotos whether to stop the
