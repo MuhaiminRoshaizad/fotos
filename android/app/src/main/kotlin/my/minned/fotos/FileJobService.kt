@@ -25,7 +25,7 @@ class FileJobService : Service() {
     companion object {
         private const val CHANNEL = "files"
         private const val ONGOING = 43
-        private const val OUTCOME = 44
+        const val OUTCOME = 44
 
         /** Opens fotos to ask whether to stop, as the save's Stop... does. */
         const val ACTION_ASK_STOP = "my.minned.fotos.ASK_STOP_FILES"

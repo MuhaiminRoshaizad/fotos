@@ -1,5 +1,6 @@
 package my.minned.fotos
 
+import android.app.NotificationManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -108,7 +109,15 @@ object FileJob {
     fun take(context: Context, id: Long) {
         val f = store(context)
         if (!f.exists()) return
-        if (JSONObject(f.readText()).optLong("id") == id) f.delete()
+        if (JSONObject(f.readText()).optLong("id") != id) return
+        f.delete()
+        // On screen, fotos has just shown how it went, so the notification
+        // repeats it. In the background the notification is all there is,
+        // so it stays.
+        if (visible) {
+            context.getSystemService(NotificationManager::class.java)
+                .cancel(FileJobService.OUTCOME)
+        }
     }
 
     fun cancel() {
