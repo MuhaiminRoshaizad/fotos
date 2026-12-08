@@ -180,6 +180,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     expect(calls, contains('fileJobCancel'));
     expect(find.text('Stopping'), findsOneWidget);
+    // Nothing carries on now, so the dialog must not say it does.
+    expect(find.textContaining('carries on'), findsNothing);
+    expect(find.text('This closes once it has stopped.'), findsOneWidget);
 
     await event('fileJobDone', outcome(cancelled: true, ok: 1));
     await tester.pumpAndSettle();

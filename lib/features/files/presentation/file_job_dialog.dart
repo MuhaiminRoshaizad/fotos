@@ -272,7 +272,9 @@ class _FileJobDialogState extends ConsumerState<FileJobDialog> {
             ),
           ),
           Text(
-            'Hide this to keep using your phone. It carries on.',
+            _stopping
+                ? 'This closes once it has stopped.'
+                : 'Hide this to keep using your phone. It carries on.',
             style: TextStyle(color: secondary),
           ),
         ],
