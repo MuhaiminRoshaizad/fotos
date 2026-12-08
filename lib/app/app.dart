@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/stable_insets.dart';
 import '../core/widgets/tap_outside_closes_keyboard.dart';
+import '../features/files/presentation/file_job_listeners.dart';
 import '../features/video_editor/presentation/save_end_listener.dart';
 import '../features/video_editor/presentation/save_stop_listener.dart';
 import '../features/viewer/presentation/view_intent_handler.dart';
@@ -30,8 +31,12 @@ class FotosApp extends ConsumerWidget {
             child: ViewIntentHandler(
               child: SaveEndListener(
                 child: SaveStopListener(
-                  child: TapOutsideClosesKeyboard(
-                    child: child ?? const SizedBox.shrink(),
+                  child: FileJobEndListener(
+                    child: FileJobStopListener(
+                      child: TapOutsideClosesKeyboard(
+                        child: child ?? const SizedBox.shrink(),
+                      ),
+                    ),
                   ),
                 ),
               ),

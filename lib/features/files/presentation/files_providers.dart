@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../core/format/natural_sort.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../../core/storage/path_list.dart';
+import '../../../core/storage/path_moves.dart';
 import '../../../core/storage/preferences.dart';
 import '../../albums/presentation/albums_providers.dart';
 import '../data/files_repository.dart';
@@ -219,17 +220,13 @@ class FileSortsNotifier extends AsyncNotifier<FileSorts> {
     );
   }
 
-  /// Keeps folders' own sorts through a rename or move of [from] to [to].
-  Future<void> follow(String from, String to) async {
+  /// Keeps folders' own sorts through renames and moves ([moves], old path
+  /// to new).
+  Future<void> follow(Map<String, String> moves) async {
     final FileSorts s = _now;
-    String moved(String path) => path == from
-        ? to
-        : path.startsWith('$from/')
-        ? '$to${path.substring(from.length)}'
-        : path;
     final Map<String, FileSort> next = <String, FileSort>{
       for (final MapEntry<String, FileSort> e in s.folders.entries)
-        moved(e.key): e.value,
+        movedPath(e.key, moves): e.value,
     };
     if (!mapEquals(next, s.folders)) {
       await _save(FileSorts(defaultSort: s.defaultSort, folders: next));
@@ -265,16 +262,11 @@ class ExtractTargetsNotifier extends AsyncNotifier<Map<String, String>> {
   Future<void> remember(String from, String to) =>
       _save(<String, String>{..._now, from: to});
 
-  /// Keeps both ends through a rename or move of [from] to [to].
-  Future<void> follow(String from, String to) async {
-    String moved(String path) => path == from
-        ? to
-        : path.startsWith('$from/')
-        ? '$to${path.substring(from.length)}'
-        : path;
+  /// Keeps both ends through renames and moves ([moves], old path to new).
+  Future<void> follow(Map<String, String> moves) async {
     final Map<String, String> next = <String, String>{
       for (final MapEntry<String, String> e in _now.entries)
-        moved(e.key): moved(e.value),
+        movedPath(e.key, moves): movedPath(e.value, moves),
     };
     if (!mapEquals(next, _now)) await _save(next);
   }

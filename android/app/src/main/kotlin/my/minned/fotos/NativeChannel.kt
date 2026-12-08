@@ -150,22 +150,6 @@ class NativeChannel(
                 }
             }
             "zipInfo" -> background(result) { FilesNative.zipInfo(call.argument<String>("path")!!) }
-            "extract" -> background(result) {
-                val written = FilesNative.extract(
-                    call.argument<String>("zip")!!,
-                    call.argument<String>("target")!!,
-                    call.argument<String>("strip") ?: "",
-                ) { done, total ->
-                    activity.runOnUiThread {
-                        channel.invokeMethod(
-                            "extractProgress",
-                            mapOf("done" to done, "total" to total),
-                        )
-                    }
-                }
-                FilesNative.scan(activity, written)
-                written.size
-            }
             // Starts a move, copy or extraction in FileJobService; its
             // progress and end come as fileJobProgress and fileJobDone
             // events (FileJob).

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/album_id.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
-import 'package:fotos/features/files/presentation/file_actions.dart';
+import 'package:fotos/features/files/presentation/file_follow.dart';
 import 'package:fotos/features/files/presentation/files_providers.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -43,7 +43,7 @@ void main() {
     await prefs.togglePin(albumIdOf(from));
     await prefs.togglePin('other');
 
-    await followRenamed(c, from, to);
+    await followRenamed(c, <String, String>{from: to});
 
     expect(c.read(albumPrefsProvider).value!.pinned, <String>[
       'other',

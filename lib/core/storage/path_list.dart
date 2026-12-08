@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'path_moves.dart';
 import 'preferences.dart';
 
 /// Paths kept in preferences under [key], newest first, that follow their
@@ -28,16 +29,13 @@ abstract class PathListNotifier extends AsyncNotifier<List<String>> {
     );
   }
 
-  /// Keeps the paths of something renamed or moved from [from] to [to]: its
-  /// own, and those of anything inside it when it is a folder.
-  Future<void> follow(String from, String to) async {
+  /// Keeps the paths of things renamed or moved ([moves], old path to new):
+  /// their own, and those of anything inside a moved folder.
+  Future<void> follow(Map<String, String> moves) async {
     final List<String> now = state.value ?? const <String>[];
-    String moved(String path) => path == from
-        ? to
-        : path.startsWith('$from/')
-        ? '$to${path.substring(from.length)}'
-        : path;
-    final List<String> next = <String>[for (final String p in now) moved(p)];
+    final List<String> next = <String>[
+      for (final String p in now) movedPath(p, moves),
+    ];
     if (!listEquals(next, now)) await _save(next);
   }
 }

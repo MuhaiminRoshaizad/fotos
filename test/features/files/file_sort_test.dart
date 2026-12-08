@@ -74,7 +74,7 @@ void main() {
     expect(s.sortFor('/root/Documents').by, FileSortBy.size);
     expect(s.sortFor('/root/Comic/Album').by, FileSortBy.modified);
 
-    await sorts.follow('/root/Comic', '/root/Comics');
+    await sorts.follow(<String, String>{'/root/Comic': '/root/Comics'});
     s = c.read(fileSortsProvider).value!;
     expect(s.sortFor('/root/Comics/Album').by, FileSortBy.modified);
   });

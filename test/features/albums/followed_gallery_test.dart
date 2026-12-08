@@ -117,9 +117,9 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(gallery().albumIds, <String>['1', '2']);
 
-    await c
-        .read(galleriesProvider.notifier)
-        .followFolder('comics/album', 'comics/Albums');
+    await c.read(galleriesProvider.notifier).followFolder(<String, String>{
+      'comics/album': 'comics/Albums',
+    });
     expect(gallery().folder, 'comics/Albums/Haikyuu');
   });
 

@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart' as p;
 
+import '../../../core/media/media_providers.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../albums/presentation/albums_providers.dart'
     show nativeChannelProvider;
+import 'file_follow.dart';
+import 'files_providers.dart';
 
 /// What a file job does. The names are what Android is sent.
 enum FileJobKind { move, copy, extract }
@@ -99,13 +103,6 @@ class FileTaskResult {
   final int count;
   final FileTaskError? error;
   final String? message;
-
-  /// The bytes a ZIP needed, when there was not room for it.
-  int? get needed {
-    final String? m = message;
-    if (error != FileTaskError.noSpace || m == null) return null;
-    return int.tryParse(m.split(':').last);
-  }
 }
 
 /// How a job ended. A stopped job lists only the tasks it started.
@@ -151,6 +148,49 @@ class FileJobOutcome {
           )
           .length +
       (cancelled ? 0 : total - results.length);
+}
+
+/// What fotos says when a job ends: [failed] for the red toast.
+({String message, bool failed}) toldFileJob(FileJobOutcome o) {
+  final FileJobLabels l = o.labels;
+  final int done = o.succeeded.length;
+  if (o.cancelled) {
+    return (
+      message: done == 0
+          ? 'Stopped. Nothing was ${l.done.toLowerCase()}.'
+          : 'Stopped. ${l.done} $done of ${l.what}.',
+      failed: false,
+    );
+  }
+  final int failed = o.failed;
+  if (failed == 0) {
+    return (message: '${l.done} ${l.what} ${l.place}', failed: false);
+  }
+  final bool noSpace = o.results.any(
+    (FileTaskResult r) => r.error == FileTaskError.noSpace,
+  );
+  final String why = noSpace
+      ? " There isn't enough free space."
+      : o.kind == FileJobKind.extract
+      ? ' ${failed == 1 ? 'It' : 'They'} may be damaged.'
+      : '';
+  return (
+    message: o.total == 1
+        ? "Couldn't ${l.fail} ${l.what}.$why"
+        : "Couldn't ${l.fail} $failed of ${l.what}.$why",
+    failed: true,
+  );
+}
+
+/// The folder a finished extraction is worth opening at: the comic itself
+/// for one ZIP, or the folder they all went into when that is somewhere
+/// else. Null for moves and copies, and when nothing came out.
+String? openAfter(FileJobOutcome o) {
+  if (o.kind != FileJobKind.extract || o.succeeded.isEmpty) return null;
+  final FileTaskResult first = o.succeeded.first;
+  if (o.total == 1) return first.to;
+  final String dir = p.dirname(first.to);
+  return dir == p.dirname(first.from) ? null : dir;
 }
 
 /// The job under way, as the dialog, pill and ring show it: task [done] of
@@ -324,6 +364,33 @@ class FileJobNotifier extends Notifier<FileJob?> {
     if (!_ready.isCompleted) _ready.complete();
   }
 
+  /// Brings fotos up to date with what moved or appeared: pins, sorts,
+  /// galleries and albums follow a move, the lists reload, and each
+  /// extracted comic's album gets its first page as cover.
+  Future<void> _settle(FileJobOutcome o) async {
+    final ProviderContainer c = ref.container;
+    try {
+      if (o.kind == FileJobKind.move) {
+        await followRenamed(c, <String, String>{
+          for (final FileTaskResult r in o.succeeded) r.from: r.to,
+        });
+      }
+    } on Exception {
+      // The files have moved regardless; only what follows them is behind.
+    }
+    c
+      ..invalidate(folderProvider)
+      ..invalidate(storageStatsProvider)
+      ..invalidate(libraryProvider)
+      ..invalidate(albumsProvider);
+    if (o.kind == FileJobKind.extract) {
+      await coverExtractedComics(c, <String>[
+        for (final FileTaskResult r in o.succeeded)
+          if (r.count > 0) r.to,
+      ]);
+    }
+  }
+
   void _report(Object? m) {
     final FileJob? job = state;
     if (job == null || m is! Map<Object?, Object?>) return;
@@ -341,6 +408,7 @@ class FileJobNotifier extends Notifier<FileJob?> {
     // Shown as finishing while settling, which can take a while for a big
     // move.
     if (job != null) state = job.copyWith(done: job.total, part: 0);
+    await _settle(outcome);
     try {
       await _native.invoke<void>('fileJobTake', <String, Object>{
         'id': outcome.id,

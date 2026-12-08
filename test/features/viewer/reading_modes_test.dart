@@ -222,7 +222,7 @@ void main() {
         readModeFor(c.read(readModesProvider).value, 'DCIM/Camera'),
         ReadMode.photos,
       );
-      await modes.follow('Comic', 'Comics');
+      await modes.follow(<String, String>{'Comic': 'Comics'});
       expect(
         readModeFor(
           c.read(readModesProvider).value,

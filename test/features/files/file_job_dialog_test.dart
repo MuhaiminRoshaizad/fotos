@@ -73,7 +73,9 @@ void main() {
   Map<String, Object?> outcome({required bool cancelled, int ok = 3}) =>
       <String, Object?>{
         'id': 7,
-        'kind': 'move',
+        // Told as a copy: settling a move follows it on the disk, which a
+        // test's fake clock never lets answer. The dialog is the same.
+        'kind': 'copy',
         'labels': _labels.toMap(),
         'total': 3,
         'cancelled': cancelled,

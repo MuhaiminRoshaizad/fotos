@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../storage/path_moves.dart';
 import '../storage/preferences.dart';
 
 /// How a folder's pictures are read, switched from the viewer's top bar.
@@ -91,18 +92,13 @@ class ReadModesNotifier extends AsyncNotifier<Map<String, ReadMode>> {
     });
   }
 
-  /// Keeps modes on a folder renamed or moved from [from] to [to], and on
-  /// the folders inside it. Both are [readingKey]s.
-  Future<void> follow(String from, String to) async {
+  /// Keeps modes on folders renamed or moved ([moves], old [readingKey] to
+  /// new), and on the folders inside them.
+  Future<void> follow(Map<String, String> moves) async {
     final Map<String, ReadMode> now = state.value ?? const <String, ReadMode>{};
-    String moved(String key) => key == from
-        ? to
-        : key.startsWith('$from/')
-        ? '$to${key.substring(from.length)}'
-        : key;
     final Map<String, ReadMode> next = <String, ReadMode>{
       for (final MapEntry<String, ReadMode> e in now.entries)
-        moved(e.key): e.value,
+        movedPath(e.key, moves): e.value,
     };
     if (!mapEquals(next, now)) await _save(next);
   }

@@ -114,4 +114,44 @@ void main() {
     expect(find.byType(FileJobDialog), findsNothing);
     expect(find.byType(FileJobPill), findsOneWidget);
   });
+
+  testWidgets('a hidden job that ends says so in a toast on whatever is '
+      'showing', (WidgetTester tester) async {
+    final ProviderContainer c = await open(tester);
+    const FileJobLabels copy = FileJobLabels(
+      verb: 'Copying',
+      done: 'Copied',
+      fail: 'copy',
+      what: '3 items',
+      place: 'to Backup',
+    );
+    await c.read(fileJobProvider.notifier).start(FileJobKind.copy, <FileTask>[
+      for (int i = 1; i <= 3; i++) FileTask('/s/$i.jpg', '/s/Backup/$i.jpg'),
+    ], copy);
+    c.read(fileJobProvider.notifier).hide();
+    await tester.pumpAndSettle();
+    expect(find.byType(FileJobPill), findsOneWidget);
+
+    await event('fileJobDone', <String, Object?>{
+      'id': 3,
+      'kind': 'copy',
+      'labels': copy.toMap(),
+      'total': 3,
+      'cancelled': false,
+      'results': <Map<String, Object?>>[
+        for (int i = 1; i <= 3; i++)
+          <String, Object?>{
+            'from': '/s/$i.jpg',
+            'to': '/s/Backup/$i.jpg',
+            'ok': true,
+            'count': 1,
+          },
+      ],
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Copied 3 items to Backup'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+    expect(find.byType(FileJobPill), findsNothing);
+  });
 }

@@ -50,9 +50,9 @@ void main() {
                       'isImage': true,
                     },
                 ];
-              case 'extract':
+              case 'fileJobStart':
                 extracts.add(call);
-                return 0;
+                return null;
             }
             return null;
           },
@@ -144,30 +144,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Extract 2 ZIPs'), findsOneWidget);
       await tester.tap(find.text('Extract here'));
-      // Real folder listing runs between the native calls.
-      for (int i = 0; i < 50 && extracts.length < 2; i++) {
+      // Real folder listing runs before the job starts.
+      for (int i = 0; i < 50 && extracts.isEmpty; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)),
         );
         await tester.pump();
       }
-      await tester.pump(const Duration(seconds: 2));
+      await tester.pump();
 
+      // One job for both ZIPs.
+      expect(extracts, hasLength(1));
+      final Map<Object?, Object?> args =
+          extracts.single.arguments as Map<Object?, Object?>;
+      expect(args['kind'], 'extract');
+      final List<Map<Object?, Object?>> tasks = <Map<Object?, Object?>>[
+        for (final Object? t in args['tasks']! as List<Object?>)
+          t! as Map<Object?, Object?>,
+      ];
       expect(
-        <Object?>[
-          for (final MethodCall c in extracts)
-            (c.arguments as Map<Object?, Object?>)['target'],
-        ],
+        <Object?>[for (final Map<Object?, Object?> t in tasks) t['to']],
         <String>[p.join(d, 'Comic A (2)'), p.join(d, 'Comic B')],
       );
       // The folder each comic was zipped as is not nested again.
       expect(
-        <Object?>[
-          for (final MethodCall c in extracts)
-            (c.arguments as Map<Object?, Object?>)['strip'],
-        ],
+        <Object?>[for (final Map<Object?, Object?> t in tasks) t['strip']],
         <String>['Comic A/', 'Comic B/'],
       );
+
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(
+            'my.minned.fotos/native',
+            const StandardMethodCodec().encodeMethodCall(
+              MethodCall('fileJobDone', <String, Object?>{
+                'id': 1,
+                'kind': 'extract',
+                'labels': args['labels'],
+                'total': 2,
+                'cancelled': false,
+                'results': <Map<String, Object?>>[
+                  for (final Map<Object?, Object?> t in tasks)
+                    <String, Object?>{
+                      'from': t['from'],
+                      'to': t['to'],
+                      'ok': true,
+                      'count': 0,
+                    },
+                ],
+              }),
+            ),
+            (_) {},
+          );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
       expect(
         find.text('Extracted 2 ZIPs into ${p.basename(d)}'),
         findsOneWidget,

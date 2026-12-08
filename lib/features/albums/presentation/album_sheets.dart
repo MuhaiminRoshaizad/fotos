@@ -227,9 +227,9 @@ Future<Album?> renameAlbum(
     return null;
   }
   await followAlbums(providers, <String, String>{album.id: renamed.id});
-  await providers
-      .read(readModesProvider.notifier)
-      .follow(readingKey(from), readingKey(target));
+  await providers.read(readModesProvider.notifier).follow(<String, String>{
+    readingKey(from): readingKey(target),
+  });
   // Android leaves the old folder behind, empty. A delete that isn't empty
   // fails and keeps it, as when other files or subfolders are still there.
   try {
@@ -277,12 +277,9 @@ Future<Album?> _renameCaseOnly(
     }
   }
   if (ok) {
-    await ref
-        .read(readModesProvider.notifier)
-        .follow(
-          readingKey(relativePath),
-          readingKey(renamedFolder(relativePath, name)),
-        );
+    await ref.read(readModesProvider.notifier).follow(<String, String>{
+      readingKey(relativePath): readingKey(renamedFolder(relativePath, name)),
+    });
   }
   ref.invalidate(libraryProvider);
   ref.invalidate(albumsProvider);

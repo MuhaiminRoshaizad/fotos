@@ -53,11 +53,13 @@ void _followTests() {
     await pins.toggle('/root/Comic/Album');
     await pins.toggle('/root/Comic/Albums of 2025');
 
-    await pins.follow(
-      '/root/Comic/Album/Moonlit Harbor',
-      '/root/Comic/Album/Moonlit Harbor Vol. 03',
-    );
-    await pins.follow('/root/Comic/Album', '/root/Comic/Read');
+    await pins.follow(<String, String>{
+      '/root/Comic/Album/Moonlit Harbor':
+          '/root/Comic/Album/Moonlit Harbor Vol. 03',
+    });
+    await pins.follow(<String, String>{
+      '/root/Comic/Album': '/root/Comic/Read',
+    });
 
     expect(c.read(topPinsProvider).value, <String>[
       // A folder that only starts with the same name is left alone.

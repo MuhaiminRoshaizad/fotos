@@ -53,12 +53,13 @@ void main() {
                   'bytes': 1,
                   'takeout': false,
                 };
-              case 'extract':
-                targets.add(
-                  (call.arguments as Map<Object?, Object?>)['target']!
-                      as String,
-                );
-                return 0;
+              case 'fileJobStart':
+                for (final Object? t
+                    in (call.arguments as Map<Object?, Object?>)['tasks']!
+                        as List<Object?>) {
+                  targets.add((t! as Map<Object?, Object?>)['to']! as String);
+                }
+                return null;
             }
             return null;
           },
@@ -154,7 +155,7 @@ void main() {
       );
       await tester.pump();
     }
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
     expect(targets, <String>[
       p.join(root.path, 'comics', 'album', 'Haikyuu', 'Ch 5'),
     ]);

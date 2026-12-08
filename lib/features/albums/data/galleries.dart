@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/media/read_mode.dart';
+import '../../../core/storage/path_moves.dart';
 import '../../../core/storage/preferences.dart';
 import 'album_prefs.dart';
 
@@ -239,16 +240,10 @@ class GalleriesNotifier extends AsyncNotifier<List<Gallery>> {
     return id;
   }
 
-  /// Keeps a followed folder renamed or moved from [from] to [to], or one
-  /// inside it; both are [readingKey]s.
-  Future<void> followFolder(String from, String to) async {
-    String? moved(String? f) => f == null
-        ? null
-        : f == from
-        ? to
-        : f.startsWith('$from/')
-        ? '$to${f.substring(from.length)}'
-        : f;
+  /// Keeps followed folders renamed or moved ([moves], old [readingKey] to
+  /// new), or inside one that was.
+  Future<void> followFolder(Map<String, String> moves) async {
+    String? moved(String? f) => f == null ? null : movedPath(f, moves);
     if (!_now.any((Gallery g) => moved(g.folder) != g.folder)) return;
     await _save(<Gallery>[
       for (final Gallery g in _now) g.copyWith(folder: moved(g.folder)),

@@ -5,17 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
-import 'package:photo_manager/photo_manager.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../core/format/formatters.dart';
-import '../../../core/format/natural_sort.dart';
 import '../../../core/haptics/app_haptics.dart';
-import '../../../core/media/album_id.dart';
 import '../../../core/media/hidden_folders.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/read_mode.dart';
-import '../../../core/media/media_repository.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../../core/validation/validators.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -23,13 +19,13 @@ import '../../../core/widgets/batch_progress.dart';
 import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/sort_sheet.dart';
 import '../../../core/widgets/toast.dart';
-import '../../albums/data/album_prefs.dart';
 import '../../albums/data/galleries.dart';
 import '../../albums/presentation/album_tiles.dart' show galleryLocation;
 import '../../albums/presentation/albums_providers.dart';
-import '../../albums/presentation/follow_albums.dart';
 import '../domain/file_entry.dart';
-import '../data/files_repository.dart';
+import 'file_follow.dart';
+import 'file_job.dart';
+import 'file_job_dialog.dart';
 import 'file_media_viewer.dart';
 import 'files_providers.dart';
 import 'folder_picker.dart';
@@ -219,9 +215,9 @@ Future<void> showEntryActions(
         ).toString(),
       );
     case 'usual':
-      await _extract(context, ref, entry, usual!);
+      await _extract(context, ref, <FileEntry>[entry], usual!);
     case 'extractHere':
-      await _extract(context, ref, entry, p.dirname(entry.path));
+      await _extract(context, ref, <FileEntry>[entry], p.dirname(entry.path));
     case 'extractTo':
       final String root = await ref.read(storageRootProvider.future);
       if (!context.mounted) return;
@@ -237,7 +233,7 @@ Future<void> showEntryActions(
             .read(extractTargetsProvider.notifier)
             .remember(p.dirname(entry.path), dir);
         if (!context.mounted) return;
-        await _extract(context, ref, entry, dir);
+        await _extract(context, ref, <FileEntry>[entry], dir);
       }
     case 'openWith':
       final bool ok = await native.openWith(entry.path);
@@ -317,62 +313,6 @@ Future<void> showEntryActions(
     case 'delete':
       await deleteEntry(context, ref, entry);
   }
-}
-
-/// Pins and a folder's own sort stay with what was renamed or moved, and
-/// so do the albums of that folder and every folder inside it.
-///
-/// It takes [providers] rather than a ref: the row that started it can be
-/// gone by the time it runs.
-Future<void> followRenamed(
-  ProviderContainer providers,
-  String from,
-  String to,
-) async {
-  await providers.read(topPinsProvider.notifier).follow(from, to);
-  await providers.read(filesTabPinsProvider.notifier).follow(from, to);
-  await providers.read(fileSortsProvider.notifier).follow(from, to);
-  await providers.read(hiddenFoldersProvider.notifier).follow(from, to);
-  await providers.read(extractTargetsProvider.notifier).follow(from, to);
-  await followAlbums(providers, await _albumsMoved(from, to));
-  final String? root = providers.read(storageRootProvider).value;
-  if (root != null) {
-    await providers
-        .read(readModesProvider.notifier)
-        .follow(
-          readingKey(p.split(p.relative(from, from: root)).join('/')),
-          readingKey(p.split(p.relative(to, from: root)).join('/')),
-        );
-    await providers
-        .read(galleriesProvider.notifier)
-        .followFolder(
-          readingKey(p.split(p.relative(from, from: root)).join('/')),
-          readingKey(p.split(p.relative(to, from: root)).join('/')),
-        );
-  }
-}
-
-/// Old album id to new for a folder now at [to], once at [from], and every
-/// folder inside it; nothing for a file.
-Future<Map<String, String>> _albumsMoved(String from, String to) async {
-  if (!await FileSystemEntity.isDirectory(to)) return <String, String>{};
-  final Map<String, String> moved = <String, String>{
-    albumIdOf(from): albumIdOf(to),
-  };
-  try {
-    await for (final FileSystemEntity e in Directory(
-      to,
-    ).list(recursive: true, followLinks: false)) {
-      if (e is Directory) {
-        moved[albumIdOf(from + e.path.substring(to.length))] = albumIdOf(
-          e.path,
-        );
-      }
-    }
-  } on FileSystemException {
-    // A folder that can't be read keeps what was gathered before it.
-  }
-  return moved;
 }
 
 /// Asks for a name and makes a folder of it in [dir].
@@ -489,7 +429,7 @@ Future<void> _rename(
     final String to = await ref
         .read(filesRepositoryProvider)
         .rename(entry, name);
-    await followRenamed(providers, entry.path, to);
+    await followRenamed(providers, <String, String>{entry.path: to});
     _refresh(ref);
     if (context.mounted) showToast(context, 'Renamed to $name');
   } on FileSystemException {
@@ -550,48 +490,52 @@ Future<bool> transferEntries(
   );
   if (dir == null || !context.mounted) return false;
   if (move && dir == from) return false;
-  final repo = ref.read(filesRepositoryProvider);
-  final ProviderContainer providers = ProviderScope.containerOf(
-    context,
-    listen: false,
-  );
-  final Set<String> taken = await repo.namesIn(dir);
+  final Set<String> taken = await ref
+      .read(filesRepositoryProvider)
+      .namesIn(dir);
   if (!context.mounted) return false;
-  // One file moves at once; a copy of any size is worth showing.
-  final bool shown = entries.length > 1 || !move;
-  final int failed = await runBatch<FileEntry>(
-    context,
-    verb: move ? 'Moving' : 'Copying',
-    doneVerb: move ? 'Moved' : 'Copied',
-    what: describeEntries(entries),
-    items: entries,
-    nameOf: (FileEntry e) => e.name,
-    show: shown,
-    each: (FileEntry e) async {
-      if (!move) {
-        await repo.copyTo(e, dir, taken: taken);
-        return;
-      }
-      final String to = await repo.moveTo(e, dir, taken: taken);
-      await followRenamed(providers, e.path, to);
-    },
-  );
-  _refresh(ref);
-  // The dialog gives its own tick and buzz when it is shown.
-  if (!shown) failed == 0 ? AppHaptics.success() : AppHaptics.error();
-  if (context.mounted) {
-    final String what = describeEntries(entries);
-    showToast(
-      context,
-      failed == 0
-          ? '${move ? 'Moved' : 'Copied'} $what to ${p.basename(dir)}'
-          : entries.length == 1
-          ? 'Couldn\'t ${move ? 'move' : 'copy'} $what.'
-          : 'Couldn\'t ${move ? 'move' : 'copy'} $failed of $what.',
-      failed: failed > 0,
-    );
+  final List<FileTask> tasks = <FileTask>[];
+  for (final FileEntry e in entries) {
+    final String name = uniqueName(e.name, taken);
+    taken.add(name);
+    tasks.add(FileTask(e.path, p.join(dir, name)));
   }
+  await _runJob(
+    context,
+    ref,
+    move ? FileJobKind.move : FileJobKind.copy,
+    tasks,
+    FileJobLabels(
+      verb: move ? 'Moving' : 'Copying',
+      done: move ? 'Moved' : 'Copied',
+      fail: move ? 'move' : 'copy',
+      what: describeEntries(entries),
+      place: 'to ${p.basename(dir)}',
+    ),
+  );
   return true;
+}
+
+/// Runs a file job from [context] and tells how it ended, unless it was
+/// hidden, when the app tells it instead.
+Future<void> _runJob(
+  BuildContext context,
+  WidgetRef ref,
+  FileJobKind kind,
+  List<FileTask> tasks,
+  FileJobLabels labels,
+) async {
+  final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+  final GoRouter? router = GoRouter.maybeOf(context);
+  final FileJobOutcome? outcome = await runFileJob(
+    context,
+    ref,
+    kind,
+    tasks,
+    labels,
+  );
+  if (outcome == null || !overlay.mounted) return;
+  tellFileJob(overlay.context, outcome, overlay: overlay, router: router);
 }
 
 /// Asks, then deletes [entry] for good (files have no system trash).
@@ -652,8 +596,6 @@ Future<bool> deleteEntries(
   return true;
 }
 
-/// Extracts into a new folder named after the ZIP, inside [parent]. Photos
-/// and videos inside are scanned, so the folder shows up in Albums.
 /// Where a ZIP from [from] usually goes: the folder the last one from there
 /// was extracted to, or else the folder of a followed gallery with the same
 /// name (comics/source/Haikyuu to comics/album/Haikyuu). Null when neither
@@ -681,86 +623,63 @@ Future<String?> _usualTarget(WidgetRef ref, String from) async {
 /// "Extract to Haikyuu".
 String _usualLabel(String dir) => 'Extract to ${p.basename(dir)}';
 
+/// Extracts [zips] into [dir], each into a new folder named after it
+/// (numbered if taken). A ZIP that holds one folder around everything, as a
+/// comic zipped as its folder does, has that folder dropped rather than
+/// nested. Photos and videos inside are scanned, so the folders show up in
+/// Albums.
 Future<void> _extract(
   BuildContext context,
   WidgetRef ref,
-  FileEntry zip,
-  String parent,
+  List<FileEntry> zips,
+  String dir,
 ) async {
-  final repo = ref.read(filesRepositoryProvider);
   final NativeChannel native = ref.read(nativeChannelProvider);
-  String target = p.join(parent, p.basenameWithoutExtension(zip.name));
-  int written = 0;
-  Exception? error;
-  await runBatch<FileEntry>(
-    context,
-    verb: 'Extracting',
-    doneVerb: 'Extracted',
-    what: zip.name,
-    items: <FileEntry>[zip],
-    progress: native.extractProgress,
-    each: (FileEntry z) async {
-      try {
-        (target, written) = await _extractInto(native, repo, z, parent);
-      } on Exception catch (e) {
-        error = e;
-        rethrow;
-      }
-    },
-  );
-  final String message = switch (error) {
-    null =>
-      'Extracted ${Fmt.count(written, 'file')} into ${p.basename(target)}',
-    NotEnoughSpaceException(:final int needed) =>
-      'Not enough space. Extracting needs ${Fmt.size(needed)} free.',
-    _ => 'Couldn\'t extract ${zip.name}. It may be damaged.',
-  };
-  _refresh(ref);
-  if (context.mounted) {
-    showToast(
-      context,
-      message,
-      failed: error != null,
-      actionLabel: written > 0 ? 'Open' : null,
-      onAction: written > 0
-          ? () => context.push(
-              Uri(
-                path: '/files/folder',
-                queryParameters: <String, String>{'path': target},
-              ).toString(),
-            )
-          : null,
+  final Set<String> taken = await ref
+      .read(filesRepositoryProvider)
+      .namesIn(dir);
+  // Each ZIP's list of entries, read side by side: one by one made a few
+  // hundred ZIPs wait before the dialog came up.
+  final List<String?> tops = await Future.wait(<Future<String?>>[
+    for (final FileEntry z in zips)
+      native
+          .zipEntries(z.path)
+          .then(
+            (List<ZipEntry> es) =>
+                sharedTopFolder(<String>[for (final ZipEntry e in es) e.name]),
+          )
+          .catchError((Object _) => null),
+  ]);
+  if (!context.mounted) return;
+  final List<FileTask> tasks = <FileTask>[];
+  for (int i = 0; i < zips.length; i++) {
+    final String folder = uniqueName(
+      p.basenameWithoutExtension(zips[i].name),
+      taken,
+    );
+    taken.add(folder);
+    tasks.add(
+      FileTask(zips[i].path, p.join(dir, folder), strip: tops[i] ?? ''),
     );
   }
-  // Best-effort, after the toast so feedback is immediate: point the new
-  // album's cover at the comic's first page.
-  if (written > 0) await _coverExtractedComic(ref, target);
-}
-
-/// Extracts [zip] into a new folder inside [parent], named after the ZIP
-/// (numbered if taken), and returns that folder and how many files went
-/// in. A ZIP that holds one folder around everything, as a comic zipped as
-/// its folder does, has that folder dropped rather than nested.
-Future<(String, int)> _extractInto(
-  NativeChannel native,
-  FilesRepository repo,
-  FileEntry zip,
-  String parent,
-) async {
-  final String folder = uniqueName(
-    p.basenameWithoutExtension(zip.name),
-    await repo.namesIn(parent),
+  await _runJob(
+    context,
+    ref,
+    FileJobKind.extract,
+    tasks,
+    FileJobLabels(
+      verb: 'Extracting',
+      done: 'Extracted',
+      fail: 'extract',
+      what: zips.length == 1 ? zips.single.name : Fmt.count(zips.length, 'ZIP'),
+      place: 'into ${p.basename(zips.length == 1 ? tasks.single.to : dir)}',
+    ),
   );
-  final String target = p.join(parent, folder);
-  final String? top = sharedTopFolder(<String>[
-    for (final ZipEntry e in await native.zipEntries(zip.path)) e.name,
-  ]);
-  return (target, await native.extract(zip.path, target, strip: top ?? ''));
 }
 
 /// Extracts every ZIP in [zips], each into its own folder named after it,
-/// either beside the ZIPs or in a folder the user picks, behind one dialog
-/// counting the ZIPs. Returns whether it ran (false when dismissed).
+/// beside the ZIPs, in the usual folder, or in a folder the user picks.
+/// Returns whether it ran (false when dismissed).
 Future<bool> extractEntries(
   BuildContext context,
   WidgetRef ref,
@@ -799,124 +718,6 @@ Future<bool> extractEntries(
     await ref.read(extractTargetsProvider.notifier).remember(from, dir);
     if (!context.mounted) return false;
   }
-  final String what = zips.length == 1
-      ? zips.single.name
-      : Fmt.count(zips.length, 'ZIP');
-  final repo = ref.read(filesRepositoryProvider);
-  final NativeChannel native = ref.read(nativeChannelProvider);
-  final List<String> made = <String>[];
-  bool noSpace = false;
-  final int failed = await runBatch<FileEntry>(
-    context,
-    verb: 'Extracting',
-    doneVerb: 'Extracted',
-    what: what,
-    items: zips,
-    nameOf: (FileEntry z) => z.name,
-    each: (FileEntry z) async {
-      try {
-        final (String target, int written) = await _extractInto(
-          native,
-          repo,
-          z,
-          dir,
-        );
-        if (written > 0) made.add(target);
-      } on NotEnoughSpaceException {
-        noSpace = true;
-        rethrow;
-      }
-    },
-  );
-  _refresh(ref);
-  if (context.mounted) {
-    final String why = noSpace
-        ? 'There isn\'t enough free space.'
-        : '${failed == 1 ? 'It' : 'They'} may be damaged.';
-    showToast(
-      context,
-      failed == 0
-          ? 'Extracted $what into ${p.basename(dir)}'
-          : failed == zips.length
-          ? 'Couldn\'t extract $what. $why'
-          : 'Couldn\'t extract $failed of $what. $why',
-      failed: failed > 0,
-      actionLabel: made.isEmpty || dir == from ? null : 'Open',
-      onAction: made.isEmpty || dir == from
-          ? null
-          : () => context.push(
-              Uri(
-                path: '/files/folder',
-                queryParameters: <String, String>{'path': dir},
-              ).toString(),
-            ),
-    );
-  }
-  // Best-effort, after the toast: each comic's album opens on its first page.
-  for (final String target in made) {
-    await _coverExtractedComic(ref, target);
-  }
+  await _extract(context, ref, zips, dir);
   return true;
 }
-
-/// Sets the cover of the album Android forms from a freshly extracted comic to
-/// its first page — the first image by natural name, the page the ZIP showed —
-/// unless the user has already chosen a cover for it. Best-effort: a comic
-/// Android has not indexed simply keeps its default cover.
-Future<void> _coverExtractedComic(WidgetRef ref, String target) async {
-  try {
-    // Every image under the extracted folder; a comic's pages may be flat or
-    // sit inside one folder.
-    final List<String> images = <String>[
-      await for (final FileSystemEntity e in Directory(
-        target,
-      ).list(recursive: true, followLinks: false))
-        if (e is File) e.path,
-    ];
-    final String? pageOne = firstImagePath(images);
-    if (pageOne == null) return;
-    final String folder = p.dirname(pageOne); // the album's folder on disk
-    final String name = p.basename(folder);
-    // Let MediaStore see the new pages so they form an album. The scan
-    // returns once Android has indexed every page, so one look is enough.
-    await ref.read(nativeChannelProvider).scan(images);
-    final String root = await ref.read(storageRootProvider.future);
-    final String rel = _trimSlashes(p.relative(folder, from: root));
-    ref.invalidate(albumsProvider);
-    Album? album;
-    for (final Album a in await ref.read(albumsProvider.future)) {
-      if (a.name != name) continue;
-      final String? r = await a.path.relativePathAsync;
-      if (r != null && _trimSlashes(r) == rel) {
-        album = a;
-        break;
-      }
-    }
-    if (album == null) return;
-    // Only fill an empty cover; never override one the user chose.
-    final AlbumPrefs prefs = await ref.read(albumPrefsProvider.future);
-    if (prefs.covers.containsKey(album.id)) return;
-    final List<AssetEntity> items = await ref
-        .read(mediaRepositoryProvider)
-        .albumItems(album);
-    if (items.isEmpty) return;
-    final String want = p.basename(pageOne);
-    final AssetEntity first = items.firstWhere(
-      (AssetEntity a) => (a.title ?? '') == want,
-      orElse: () =>
-          (List<AssetEntity>.of(items)..sort(
-                (AssetEntity a, AssetEntity b) =>
-                    naturalCompare(a.title ?? '', b.title ?? ''),
-              ))
-              .first,
-    );
-    await ref.read(albumPrefsProvider.notifier).setCover(album.id, first.id);
-  } on Exception {
-    // A cover is a nicety: a folder or library that can't be read leaves
-    // the default cover, and never breaks an extraction that worked.
-  }
-}
-
-/// A relative path without leading or trailing slashes, so a filesystem path
-/// and photo_manager's (which carries a trailing slash) compare equal.
-String _trimSlashes(String s) => s.replaceAll(RegExp(r'^/+|/+$'), '');

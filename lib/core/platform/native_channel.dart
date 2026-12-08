@@ -253,33 +253,6 @@ class NativeChannel {
   Future<T?> invoke<T>(String method, [Map<String, Object?>? args]) =>
       _channel.invokeMethod<T>(method, args);
 
-  /// (done, total) while an extraction runs.
-  Stream<(int, int)> get extractProgress =>
-      events('extractProgress').map((Object? a) {
-        final Map<Object?, Object?> m = a! as Map<Object?, Object?>;
-        return (m['done']! as int, m['total']! as int);
-      });
-
-  /// Extracts [zip] into [target] and returns how many files were written.
-  /// [strip] is taken off the front of every entry name, to drop a folder
-  /// the whole archive sits in. Throws [NotEnoughSpaceException] before
-  /// writing anything when the phone lacks room.
-  Future<int> extract(String zip, String target, {String strip = ''}) async {
-    try {
-      return (await _channel.invokeMethod<int>('extract', <String, Object>{
-        'zip': zip,
-        'target': target,
-        'strip': strip,
-      }))!;
-    } on PlatformException catch (e) {
-      final String msg = e.message ?? '';
-      if (msg.startsWith('not_enough_space:')) {
-        throw NotEnoughSpaceException(int.parse(msg.split(':').last));
-      }
-      rethrow;
-    }
-  }
-
   /// Completes when Android's own launch screen has finished and gone, with
   /// true when fotos was opened to show one photo and the flower should be
   /// skipped.

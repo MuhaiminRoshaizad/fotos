@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -48,6 +49,33 @@ Future<FileJobOutcome?> runFileJob(
   final FileJobOutcome? outcome = await ending;
   await closed;
   return outcome;
+}
+
+/// Tells how job [o] ended in a toast on [overlay], with Open for an
+/// extraction's folder when [router] can get there.
+void tellFileJob(
+  BuildContext context,
+  FileJobOutcome o, {
+  required OverlayState overlay,
+  GoRouter? router,
+}) {
+  final ({String message, bool failed}) told = toldFileJob(o);
+  final String? open = router == null ? null : openAfter(o);
+  showToast(
+    context,
+    told.message,
+    failed: told.failed,
+    overlay: overlay,
+    actionLabel: open == null ? null : 'Open',
+    onAction: open == null
+        ? null
+        : () => router!.push(
+            Uri(
+              path: '/files/folder',
+              queryParameters: <String, String>{'path': open},
+            ).toString(),
+          ),
+  );
 }
 
 /// The job's dialog as a route, opened already asking whether to stop when

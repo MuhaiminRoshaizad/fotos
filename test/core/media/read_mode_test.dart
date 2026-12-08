@@ -47,7 +47,7 @@ void main() {
   test('a renamed parent carries the mode its comics start in', () async {
     final ReadModesNotifier modes = c.read(readModesProvider.notifier);
     await modes.set('Comic/Album/Iron Orchard', ReadMode.strip);
-    await modes.follow('Comic/Album', 'Comic/Read');
+    await modes.follow(<String, String>{'Comic/Album': 'Comic/Read'});
     expect(mode('Comic/Read/Night Ferry'), ReadMode.strip);
     expect(mode('Comic/Read/Iron Orchard'), ReadMode.strip);
     expect(mode('Comic/Album/Night Ferry'), ReadMode.photos);

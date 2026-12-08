@@ -82,9 +82,9 @@ void main() {
     addTearDown(c.dispose);
     await c.read(hiddenFoldersProvider.future);
     await c.read(hiddenFoldersProvider.notifier).toggle('/s/comics');
-    await c
-        .read(hiddenFoldersProvider.notifier)
-        .follow('/s/comics', '/s/Comic');
+    await c.read(hiddenFoldersProvider.notifier).follow(<String, String>{
+      '/s/comics': '/s/Comic',
+    });
     expect(c.read(hiddenFoldersProvider).value, <String>['/s/Comic']);
   });
 }
