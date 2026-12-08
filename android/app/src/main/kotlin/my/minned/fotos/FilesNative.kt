@@ -55,13 +55,14 @@ object FilesNative {
      * appear in (or leave) Photos, Videos and Albums straight away. Waits for
      * the scanner so the caller can refresh afterwards.
      */
-    fun scan(activity: Activity, paths: List<String>) {
+    fun scan(context: Context, paths: List<String>) {
         if (paths.isEmpty()) return
         val latch = CountDownLatch(paths.size)
-        MediaScannerConnection.scanFile(activity, paths.toTypedArray(), null) { _, _ ->
+        MediaScannerConnection.scanFile(context, paths.toTypedArray(), null) { _, _ ->
             latch.countDown()
         }
-        latch.await(30, TimeUnit.SECONDS)
+        // Each path is scanned in turn, so a big batch gets longer than 30 s.
+        latch.await(maxOf(30L, paths.size / 50L), TimeUnit.SECONDS)
     }
 
     fun mimeOf(path: String): String {

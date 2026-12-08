@@ -91,10 +91,12 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         SaveJob.visible = true
+        FileJob.visible = true
     }
 
     override fun onPause() {
         SaveJob.visible = false
+        FileJob.visible = false
         super.onPause()
     }
 
@@ -108,19 +110,23 @@ class MainActivity : FlutterActivity() {
     }
 
     /**
-     * A View or camera Review request, or the save notification's Stop...,
-     * while fotos is already running.
+     * A View or camera Review request, or a Stop... from the save's or a
+     * file job's notification, while fotos is already running.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         viewUri(intent)?.let { channel?.invokeMethod("openUri", it) }
         if (asksToStopSave(intent)) channel?.invokeMethod("askStopSave", null)
+        if (asksToStopFiles(intent)) channel?.invokeMethod("askStopFileJob", null)
     }
 
     companion object {
         /** Whether [intent] came from the save notification's Stop.... */
         fun asksToStopSave(intent: Intent?): Boolean = intent?.action == SaveService.ACTION_ASK_STOP
+
+        /** Whether [intent] came from a move, copy or extraction's Stop.... */
+        fun asksToStopFiles(intent: Intent?): Boolean = intent?.action == FileJobService.ACTION_ASK_STOP
 
         fun viewUri(intent: Intent?): String? {
             if (intent == null) return null

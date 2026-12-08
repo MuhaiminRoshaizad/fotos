@@ -35,8 +35,12 @@ class NativeChannel(
     // Hears the video save, which outlives this screen, while it is open.
     private val saveEvents: (String, Any?) -> Unit = { method, arg -> channel.invokeMethod(method, arg) }
 
+    // And the move, copy or extraction, likewise.
+    private val fileEvents: (String, Any?) -> Unit = { method, arg -> channel.invokeMethod(method, arg) }
+
     init {
         SaveJob.listener = saveEvents
+        FileJob.listener = fileEvents
     }
 
     // The screen stays on while a Takeout import runs or a video plays. Two
@@ -53,6 +57,7 @@ class NativeChannel(
     /** Called as the screen goes: the save must not call into a Flutter that has gone. */
     fun detach() {
         if (SaveJob.listener === saveEvents) SaveJob.listener = null
+        if (FileJob.listener === fileEvents) FileJob.listener = null
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -101,6 +106,11 @@ class NativeChannel(
                 // Handed out once, as launchUri is, so a later resume doesn't
                 // ask again.
                 val asks = MainActivity.asksToStopSave(activity.intent)
+                if (asks) activity.intent = android.content.Intent(activity.intent).setAction(null)
+                result.success(asks)
+            }
+            "launchAsksStopFiles" -> {
+                val asks = MainActivity.asksToStopFiles(activity.intent)
                 if (asks) activity.intent = android.content.Intent(activity.intent).setAction(null)
                 result.success(asks)
             }
@@ -155,6 +165,34 @@ class NativeChannel(
                 }
                 FilesNative.scan(activity, written)
                 written.size
+            }
+            // Starts a move, copy or extraction in FileJobService; its
+            // progress and end come as fileJobProgress and fileJobDone
+            // events (FileJob).
+            "fileJobStart" -> {
+                if (FileJob.running || FileJobService.starting) {
+                    result.error("busy", "A file job is already running", null)
+                    return
+                }
+                val tasks = call.argument<List<Map<String, String>>>("tasks")!!.map {
+                    FileWork.Task(it["from"]!!, it["to"]!!, it["strip"] ?: "")
+                }
+                FileJobService.start(
+                    activity,
+                    call.argument<String>("kind")!!,
+                    tasks,
+                    call.argument<Map<String, String>>("labels")!!,
+                )
+                result.success(null)
+            }
+            "fileJobCancel" -> {
+                FileJob.cancel()
+                result.success(null)
+            }
+            "fileJobStatus" -> result.success(FileJob.status(activity))
+            "fileJobTake" -> {
+                FileJob.take(activity, call.argument<Number>("id")!!.toLong())
+                result.success(null)
             }
             "pdfPageCount" -> background(result) {
                 FilesNative.pdfPageCount(call.argument<String>("path")!!)
