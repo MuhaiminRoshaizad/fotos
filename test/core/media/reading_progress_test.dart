@@ -78,6 +78,17 @@ void main() {
     );
   });
 
+  test('marking a chapter read by hand does not make it the one to '
+      'continue', () async {
+    await notifier().seen('Comic/Haikyuu/Ch 002', 15, 25);
+    now = now.add(const Duration(minutes: 5));
+    await notifier().markRead(<String>['Comic/Haikyuu/Ch 001']);
+    expect(
+      lastReadIn(c.read(readingProgressProvider).value!, 'Comic/Haikyuu'),
+      'Comic/Haikyuu/Ch 002',
+    );
+  });
+
   test('progress follows a renamed or moved folder', () async {
     await notifier().seen('Comic/Haikyuu/Ch 001', 5, 25);
     await notifier().follow(<String, String>{'Comic/Haikyuu': 'Comic/HQ'});

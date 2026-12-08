@@ -69,6 +69,19 @@ void continueTests() {
     expect(to?.page, 0);
   });
 
+  test('a next chapter already started opens at its own page', () {
+    final ({String folder, int page})? to = continueAt(
+      <String, ChapterProgress>{
+        'comics/Haikyuu/Ch 001': _p(24, 25, 9, read: true),
+        'comics/Haikyuu/Ch 002': _p(15, 25, 5),
+      },
+      'comics/Haikyuu',
+      names,
+    );
+    expect(to?.folder, 'comics/Haikyuu/Ch 002');
+    expect(to?.page, 15);
+  });
+
   test('nothing to continue before reading, or after the last chapter', () {
     expect(
       continueAt(const <String, ChapterProgress>{}, 'comics/Haikyuu', names),

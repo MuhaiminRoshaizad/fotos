@@ -143,9 +143,11 @@ class ReadingProgressNotifier
   }
 
   /// Marks [folders] finished; their last page seen stays as it was.
+  /// Marking is not reading, so a chapter never opened gets no time and
+  /// Continue reading stays on the chapter actually read last.
   Future<void> markRead(Iterable<String> folders) async {
     await _loaded();
-    final DateTime at = ref.read(readingClockProvider)();
+    final DateTime at = DateTime.fromMillisecondsSinceEpoch(0);
     await _save(<String, ChapterProgress>{
       ..._now,
       for (final String f in folders)
