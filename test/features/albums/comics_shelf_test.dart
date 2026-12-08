@@ -1,0 +1,221 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:fotos/app/app.dart';
+import 'package:fotos/core/media/empty_albums.dart';
+import 'package:fotos/core/media/media_providers.dart';
+import 'package:fotos/core/media/media_repository.dart';
+import 'package:fotos/core/media/reading_progress.dart';
+import 'package:fotos/features/albums/data/album_prefs.dart';
+import 'package:fotos/features/albums/data/galleries.dart';
+import 'package:fotos/features/albums/presentation/album_tiles.dart';
+import 'package:photo_manager/photo_manager.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../../support/fake_media_repository.dart';
+
+Album _album(String id, String rel) => Album(
+  id: id,
+  name: rel.split('/').last,
+  count: 1,
+  path: AssetPathEntity(id: id, name: rel.split('/').last),
+  cover: AssetEntity(
+    id: 'c$id',
+    typeInt: 1,
+    width: 1,
+    height: 1,
+    relativePath: '$rel/',
+  ),
+);
+
+ChapterProgress _at(int t) => ChapterProgress(
+  page: 0,
+  total: 10,
+  read: false,
+  at: DateTime.fromMillisecondsSinceEpoch(t),
+);
+
+class _NoEmpty extends EmptyAlbumsNotifier {
+  @override
+  Future<List<String>> build() async => const <String>[];
+}
+
+/// The comics shelf, following comics/album.
+class _Shelf extends GalleriesNotifier {
+  @override
+  Future<List<Gallery>> build() async => <Gallery>[
+    Gallery(
+      id: '${galleryIdPrefix}1',
+      name: 'comics',
+      albumIds: const <String>['1', '2', '3', '4', '5'],
+      order: const AlbumsOrder(AlbumsOrderBy.name),
+      folder: 'comics/album',
+    ),
+  ];
+}
+
+void main() {
+  setUp(() {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+  });
+
+  test('a followed folder of series folders is shelved series by series, '
+      'with albums sitting in it directly kept apart', () {
+    final Shelf shelf = shelve('comics/album', <Album>[
+      _album('1', 'comics/album/Haikyuu/Ch 002'),
+      _album('2', 'comics/album/Berserk/Ch 001'),
+      _album('3', 'comics/album/Haikyuu/Ch 001'),
+      _album('4', 'comics/album/Haikyuu/Extras/Ch 0.5'),
+      _album('5', 'comics/album/Loose'),
+    ]);
+    expect(shelf.series.keys, <String>['Berserk', 'Haikyuu']);
+    expect(
+      <String>[for (final Album a in shelf.series['Haikyuu']!) a.id],
+      <String>['1', '3', '4'],
+    );
+    expect(<String>[for (final Album a in shelf.albums) a.id], <String>['5']);
+  });
+
+  test("a gallery following one series's folder has no series of its "
+      'own: its chapters stay plain albums', () {
+    final Shelf shelf = shelve('comics/album/Haikyuu', <Album>[
+      _album('1', 'comics/album/Haikyuu/Ch 001'),
+      _album('2', 'comics/album/Haikyuu/Ch 002'),
+    ]);
+    expect(shelf.series, isEmpty);
+    expect(shelf.albums, hasLength(2));
+  });
+
+  test('an album inside two followed folders joins only the closer one', () {
+    const List<Gallery> before = <Gallery>[
+      Gallery(id: 'gallery:1', name: 'comics', folder: 'comics/album'),
+      Gallery(id: 'gallery:2', name: 'Haikyuu', folder: 'comics/album/Haikyuu'),
+    ];
+    final List<Gallery> after = adoptFollowed(before, <Album>[
+      _album('1', 'comics/album/Haikyuu/Ch 001'),
+      _album('2', 'comics/album/Berserk/Ch 001'),
+    ]);
+    expect(after[0].albumIds, <String>['2']);
+    expect(after[1].albumIds, <String>['1']);
+  });
+
+  test(
+    'making a gallery of the folder above a followed series moves that '
+    'gallery up to it, keeping its name, and the other series join',
+    () async {
+      final FakeMediaRepository repo = FakeMediaRepository()
+        ..albumList = <Album>[
+          _album('1', 'comics/album/Haikyuu/Ch 001'),
+          _album('2', 'comics/album/Haikyuu/Ch 002'),
+          _album('3', 'comics/album/Berserk/Ch 001'),
+        ];
+      final ProviderContainer c = ProviderContainer(
+        overrides: [mediaRepositoryProvider.overrideWithValue(repo)],
+      );
+      addTearDown(c.dispose);
+      c.listen(albumsProvider, (_, _) {});
+      await c.read(albumsProvider.future);
+      await c.read(galleriesProvider.future);
+      final GalleriesNotifier galleries = c.read(galleriesProvider.notifier);
+      final String comics = await galleries.follow(
+        'Haikyuu',
+        'comics/album/Haikyuu',
+      );
+      await galleries.rename(comics, 'comics');
+
+      expect(await galleries.follow('album', 'comics/album'), comics);
+      final Gallery g = c.read(galleriesProvider).value!.single;
+      expect(g.name, 'comics');
+      expect(g.folder, 'comics/album');
+      expect(g.albumIds.toSet(), <String>{'1', '2', '3'});
+    },
+  );
+
+  test('the shelf continues the series whose chapter was read last', () {
+    expect(
+      lastSeriesIn(<String, ChapterProgress>{
+        'comics/album/Haikyuu/Ch 002': _at(5),
+        'comics/album/Berserk/Ch 041': _at(9),
+        'comics/album/Berserk': _at(20),
+        'elsewhere/Flash/Ch 001': _at(30),
+      }, 'comics/album'),
+      'comics/album/Berserk',
+    );
+    expect(lastSeriesIn(const <String, ChapterProgress>{}, 'comics'), isNull);
+  });
+
+  testWidgets('the comics gallery is a shelf of series that open to their '
+      'chapters, and continues the series read last', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          mediaRepositoryProvider.overrideWithValue(FakeMediaRepository()),
+          albumsProvider.overrideWith(
+            (Ref ref) async => <Album>[
+              _album('1', 'comics/album/Haikyuu/Ch 001'),
+              _album('2', 'comics/album/Haikyuu/Ch 002'),
+              _album('3', 'comics/album/Berserk/Ch 001'),
+              _album('4', 'comics/album/Berserk/Ch 002'),
+              _album('5', 'comics/album/Loose'),
+            ],
+          ),
+          emptyAlbumsProvider.overrideWith(_NoEmpty.new),
+          galleriesProvider.overrideWith(_Shelf.new),
+        ],
+        child: const FotosApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final ProviderContainer c = ProviderScope.containerOf(
+      tester.element(find.byType(FotosApp)),
+    );
+    await c.read(readingProgressProvider.notifier).markRead(<String>[
+      'comics/album/Haikyuu/Ch 001',
+    ]);
+    await c
+        .read(readingProgressProvider.notifier)
+        .seen('comics/album/Berserk/Ch 002', 3, 10);
+    await tester.tap(find.bySemanticsLabel('Albums').last);
+    await tester.pumpAndSettle();
+    expect(find.text('2 series'), findsOneWidget);
+
+    await tester.tap(find.byType(GalleryTile));
+    await tester.pumpAndSettle();
+    expect(
+      <String>[
+        for (final SeriesTile t in tester.widgetList<SeriesTile>(
+          find.byType(SeriesTile),
+        ))
+          t.name,
+      ],
+      <String>['Berserk', 'Haikyuu'],
+    );
+    expect(find.text('2 chapters · 1 read'), findsOneWidget);
+    expect(find.text('Loose'), findsOneWidget);
+    expect(find.text('Ch 001'), findsNothing);
+    expect(find.text('Ch 002 · page 4 of 10'), findsOneWidget);
+
+    await tester.tap(find.text('Berserk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Follows comics › album › Berserk'), findsOneWidget);
+    expect(
+      <String>[
+        for (final AlbumTile t in tester.widgetList<AlbumTile>(
+          find.byType(AlbumTile),
+        ))
+          t.album.name,
+      ],
+      <String>['Ch 001', 'Ch 002'],
+    );
+    expect(find.text('Ch 002 · page 4 of 10'), findsOneWidget);
+    expect(find.text('Loose'), findsNothing);
+  });
+}

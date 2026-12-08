@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/format/natural_sort.dart';
+
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/media/read_mode.dart';
@@ -71,22 +73,32 @@ class Gallery {
   );
 }
 
+/// The folder album [a] is, as a [readingKey]; null without a cover.
+String? albumKey(Album a) {
+  final String? rel = a.cover?.relativePath;
+  return rel == null ? null : readingKey(rel);
+}
+
+bool _inside(String key, String folder) =>
+    key == folder || key.startsWith('$folder/');
+
 /// [galleries] with every album of [albums] that sits inside a followed
 /// folder added to the gallery following it, and taken out of any other.
-/// The same list when nothing joined, so callers can skip saving.
+/// Inside two followed folders, an album joins the closer one. The same
+/// list when nothing joined, so callers can skip saving.
 List<Gallery> adoptFollowed(List<Gallery> galleries, List<Album> albums) {
   final Map<String, List<String>> joining = <String, List<String>>{};
   for (final Album a in albums) {
-    final String? rel = a.cover?.relativePath;
-    if (rel == null) continue;
-    final String key = readingKey(rel);
+    final String? key = albumKey(a);
+    if (key == null) continue;
+    Gallery? closest;
     for (final Gallery g in galleries) {
       final String? f = g.folder;
-      if (f == null || g.albumIds.contains(a.id)) continue;
-      if (key == f || key.startsWith('$f/')) {
-        (joining[g.id] ??= <String>[]).add(a.id);
-      }
+      if (f == null || !_inside(key, f)) continue;
+      if (closest == null || f.length > closest.folder!.length) closest = g;
     }
+    if (closest == null || closest.albumIds.contains(a.id)) continue;
+    (joining[closest.id] ??= <String>[]).add(a.id);
   }
   if (joining.isEmpty) return galleries;
   final Set<String> moving = <String>{
@@ -104,18 +116,53 @@ List<Gallery> adoptFollowed(List<Gallery> galleries, List<Album> albums) {
   ];
 }
 
-/// The one gallery that follows no folder and holds every album inside
-/// [folder] (a [readingKey]) that is in any gallery, if there is one.
+/// A followed gallery's albums as a shelf of series: each folder inside
+/// the followed one that holds chapter folders is a series, named after
+/// it, with its chapters in the gallery's order. Albums sitting in the
+/// followed folder itself stay plain [albums].
+class Shelf {
+  const Shelf(this.series, this.albums);
+
+  /// Chapters by series name, the names in natural order.
+  final Map<String, List<Album>> series;
+  final List<Album> albums;
+}
+
+/// [inside], the albums of the gallery following [folder] in its order,
+/// laid out as a [Shelf].
+Shelf shelve(String folder, List<Album> inside) {
+  final Map<String, List<Album>> series = <String, List<Album>>{};
+  final List<Album> albums = <Album>[];
+  for (final Album a in inside) {
+    final String? key = albumKey(a);
+    final List<String> below = key == null || !key.startsWith('$folder/')
+        ? const <String>[]
+        : key.substring(folder.length + 1).split('/');
+    if (below.length < 2) {
+      albums.add(a);
+    } else {
+      (series[below.first] ??= <Album>[]).add(a);
+    }
+  }
+  return Shelf(<String, List<Album>>{
+    for (final String name in series.keys.toList()..sort(naturalCompare))
+      name: series[name]!,
+  }, albums);
+}
+
+/// The one gallery holding every album inside [folder] (a [readingKey])
+/// that is in any gallery, if there is one, and if it follows no folder or
+/// one further inside (a series, when [folder] holds several).
 Gallery? holderOf(List<Gallery> galleries, List<Album> albums, String folder) {
   Gallery? holder;
   for (final Album a in albums) {
-    final String? rel = a.cover?.relativePath;
-    if (rel == null) continue;
-    final String key = readingKey(rel);
-    if (key != folder && !key.startsWith('$folder/')) continue;
+    final String? key = albumKey(a);
+    if (key == null || !_inside(key, folder)) continue;
     final Gallery? g = galleryOf(galleries, a.id);
     if (g == null) continue;
-    if (g.folder != null || (holder != null && holder.id != g.id)) {
+    final String? f = g.folder;
+    if ((f != null && !f.startsWith('$folder/')) ||
+        (holder != null && holder.id != g.id)) {
       return null;
     }
     holder = g;

@@ -126,7 +126,7 @@ class _Tile extends StatelessWidget {
     required this.name,
     required this.count,
     required this.onTap,
-    required this.onLongPress,
+    this.onLongPress,
     this.id,
     this.selected,
   });
@@ -136,7 +136,9 @@ class _Tile extends StatelessWidget {
   final String name;
   final String count;
   final VoidCallback onTap;
-  final VoidCallback onLongPress;
+
+  /// Opens the tile's menu; null for a tile without one.
+  final VoidCallback? onLongPress;
 
   /// The album or gallery, for a drag across tiles; none for a tile that
   /// can't be selected.
@@ -153,7 +155,9 @@ class _Tile extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
-      hint: selected == null ? 'Long-press for options' : null,
+      hint: selected == null && onLongPress != null
+          ? 'Long-press for options'
+          : null,
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(AppRadii.md),
@@ -429,14 +433,27 @@ class GalleryTile extends ConsumerWidget {
     final bool pinned =
         (ref.watch(albumPrefsProvider).value ?? const AlbumPrefs()).pinned
             .contains(gallery.id);
-    final String count = Fmt.count(albums.length, 'album');
+    // A shelf counts its series and shows one cover for each.
+    final String? folder = gallery.folder;
+    final Shelf? shelf = folder == null ? null : shelve(folder, albums);
+    final bool shelved = shelf != null && shelf.series.isNotEmpty;
+    final List<Album> faces = shelved
+        ? <Album>[
+            for (final List<Album> chapters in shelf.series.values)
+              chapters.first,
+            ...shelf.albums,
+          ]
+        : albums;
+    final String count = shelved
+        ? '${shelf.series.length} series'
+        : Fmt.count(albums.length, 'album');
     Future<void> hold() async {
       final Object? choice = await showLiftMenu<Object>(
         context,
         from: _square(context),
         fromRadius: AppRadii.md,
         aspectRatio: 1,
-        preview: GalleryMosaic(albums: albums),
+        preview: GalleryMosaic(albums: faces),
         actions: <LiftAction<Object>>[
           const LiftAction<Object>(
             _select,
@@ -471,7 +488,7 @@ class GalleryTile extends ConsumerWidget {
       picture: Stack(
         fit: StackFit.expand,
         children: <Widget>[
-          GalleryMosaic(albums: albums),
+          GalleryMosaic(albums: faces),
           if (pinned) const _PinBadge(),
         ],
       ),
@@ -479,9 +496,85 @@ class GalleryTile extends ConsumerWidget {
   }
 }
 
-/// Where gallery [id]'s page lives.
-String galleryLocation(String id) =>
-    '/albums/gallery/${Uri.encodeComponent(id)}';
+/// A series on a comics shelf: its first chapter's cover, how many
+/// chapters it has and how many are read, with a tick once all are and a
+/// bar while some are. It opens its chapters at [location].
+class SeriesTile extends ConsumerWidget {
+  const SeriesTile({
+    super.key,
+    required this.name,
+    required this.series,
+    required this.chapters,
+    required this.location,
+  });
+
+  final String name;
+
+  /// The series' folder, as a [readingKey].
+  final String series;
+
+  final List<Album> chapters;
+  final String location;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final AlbumPrefs prefs =
+        ref.watch(albumPrefsProvider).value ?? const AlbumPrefs();
+    final Map<String, ChapterProgress> reading =
+        ref.watch(readingProgressProvider).value ??
+        const <String, ChapterProgress>{};
+    int read = 0;
+    double part = 0;
+    for (final Album a in chapters) {
+      final String? key = albumKey(a);
+      final ChapterProgress? p = key == null ? null : reading[key];
+      if (p == null) continue;
+      if (p.read) {
+        read++;
+      } else {
+        part += p.fraction;
+      }
+    }
+    final int n = chapters.length;
+    final bool done = n > 0 && read == n;
+    final String state = done ? 'all read' : (read > 0 ? '$read read' : '');
+    final String count = Fmt.count(n, 'chapter');
+    final bool selecting = ref
+        .watch(selectionProvider)
+        .isActiveFor(albumsSelectionOwner);
+    final AssetEntity? cover = n == 0
+        ? null
+        : albumCover(ref, chapters.first, prefs);
+    return _Tile(
+      label: '$name, series of $count${state.isEmpty ? '' : ', $state'}',
+      name: name,
+      count: state.isEmpty ? count : '$count · $state',
+      // A series can't be selected; while selecting it does nothing.
+      onTap: () {
+        if (!selecting) context.push(location);
+      },
+      picture: Stack(
+        fit: StackFit.expand,
+        children: <Widget>[
+          if (cover != null) _coverImage(cover),
+          ReadingMarks.series(
+            read: done,
+            fraction: read + part == 0 ? null : (read + part) / n,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Where gallery [id]'s page lives, or with [series] the page of that
+/// series on its shelf.
+String galleryLocation(String id, {String? series}) {
+  final String page = '/albums/gallery/${Uri.encodeComponent(id)}';
+  return series == null
+      ? page
+      : '$page?series=${Uri.encodeQueryComponent(series)}';
+}
 
 /// A grid of placeholder tiles the size of real ones, while albums load.
 class AlbumGridSkeleton extends StatelessWidget {

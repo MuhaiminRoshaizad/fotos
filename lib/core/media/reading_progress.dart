@@ -82,6 +82,25 @@ String? lastReadIn(Map<String, ChapterProgress> all, String series) {
   return best;
 }
 
+/// The series (a readingKey) holding the chapter read last of those two
+/// folders down inside [shelf], or null when none of them has been read.
+String? lastSeriesIn(Map<String, ChapterProgress> all, String shelf) {
+  final String prefix = '$shelf/';
+  String? best;
+  DateTime? when;
+  for (final MapEntry<String, ChapterProgress> e in all.entries) {
+    final String k = e.key;
+    if (!k.startsWith(prefix)) continue;
+    final int cut = k.indexOf('/', prefix.length);
+    if (cut < 0) continue;
+    if (when == null || e.value.at.isAfter(when)) {
+      best = k.substring(0, cut);
+      when = e.value.at;
+    }
+  }
+  return best;
+}
+
 /// Chapters' reading progress by readingKey (the folder's path inside
 /// storage), kept across launches.
 class ReadingProgressNotifier

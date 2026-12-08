@@ -123,8 +123,10 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
                   ),
                   GoRoute(
                     path: 'gallery/:id',
-                    builder: (_, GoRouterState s) =>
-                        GalleryScreen(galleryId: s.pathParameters['id']!),
+                    builder: (_, GoRouterState s) => GalleryScreen(
+                      galleryId: s.pathParameters['id']!,
+                      series: s.uri.queryParameters['series'],
+                    ),
                   ),
                   GoRoute(
                     path: 'empty',

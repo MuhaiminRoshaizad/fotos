@@ -21,11 +21,16 @@ import 'gallery_sheets.dart';
 import '../../viewer/presentation/viewer_screen.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 
-/// A gallery's albums, in the gallery's own order.
+/// A gallery's albums, in the gallery's own order. A gallery following a
+/// folder of series folders is a shelf: one tile per series, and with
+/// [series] set, the page of that series' chapters.
 class GalleryScreen extends ConsumerWidget {
-  const GalleryScreen({super.key, required this.galleryId});
+  const GalleryScreen({super.key, required this.galleryId, this.series});
 
   final String galleryId;
+
+  /// A series on the gallery's shelf, by its folder's name.
+  final String? series;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,12 +43,14 @@ class GalleryScreen extends ConsumerWidget {
     final AsyncValue<List<Album>> albums = ref.watch(albumsProvider);
     final double bottom = bottomClearance(context);
     final String? folder = g?.folder;
+    final String? series = folder == null ? null : this.series;
+    final String? shown = series == null ? folder : '$folder/$series';
     return LargeTitleScaffold(
-      title: g?.name ?? '',
-      subtitle: folder == null
+      title: series ?? g?.name ?? '',
+      subtitle: shown == null
           ? null
-          : 'Follows ${folder.split('/').join(' › ')}',
-      trailing: g == null
+          : 'Follows ${shown.split('/').join(' › ')}',
+      trailing: g == null || series != null
           ? const <Widget>[]
           : <Widget>[
               BarButton.icon(
@@ -115,29 +122,59 @@ class GalleryScreen extends ConsumerWidget {
               );
             }
             final int columns = albumColumns(context);
+            final Shelf? shelf = folder == null ? null : shelve(folder, inside);
+            final List<Album> albums = series != null
+                ? shelf!.series[series] ?? const <Album>[]
+                : (shelf?.series.isNotEmpty ?? false)
+                ? shelf!.albums
+                : inside;
+            final Map<String, List<Album>> shelved = series == null
+                ? shelf?.series ?? const <String, List<Album>>{}
+                : const <String, List<Album>>{};
+            if (series != null && albums.isEmpty) {
+              return headed(
+                EmptyState(
+                  icon: CupertinoIcons.rectangle_stack,
+                  title: 'No chapters in $series',
+                  message:
+                      'Its folder is empty or gone. Chapters extracted '
+                      'into it show up here.',
+                ),
+              );
+            }
+            final List<Widget> tiles = <Widget>[
+              for (final MapEntry<String, List<Album>> e in shelved.entries)
+                SeriesTile(
+                  key: ValueKey<String>('series:${e.key}'),
+                  name: e.key,
+                  series: '$folder/${e.key}',
+                  chapters: e.value,
+                  location: galleryLocation(g.id, series: e.key),
+                ),
+              for (final Album a in albums)
+                AlbumTile(
+                  key: ValueKey<String>(a.id),
+                  album: a,
+                  onSelect: () => startAlbumSelection(ref, first: a.id),
+                ),
+            ];
             return EntranceScope(
               child: CustomScrollView(
                 slivers: <Widget>[
                   SliverToBoxAdapter(child: header),
-                  if (folder != null)
+                  if (shown != null)
                     SliverToBoxAdapter(
-                      child: _Continue(series: folder, chapters: inside),
+                      child: shelved.isEmpty
+                          ? _Continue(series: shown, chapters: albums)
+                          : _ShelfContinue(shelf: folder!, series: shelved),
                     ),
                   const SliverToBoxAdapter(
                     child: SizedBox(height: AppSpacing.sm),
                   ),
                   AlbumGrid(
                     tiles: <Widget>[
-                      for (final (int i, Album a) in inside.indexed)
-                        SlideUpIn(
-                          index: i ~/ columns,
-                          child: AlbumTile(
-                            key: ValueKey<String>(a.id),
-                            album: a,
-                            onSelect: () =>
-                                startAlbumSelection(ref, first: a.id),
-                          ),
-                        ),
+                      for (final (int i, Widget t) in tiles.indexed)
+                        SlideUpIn(index: i ~/ columns, child: t),
                     ],
                   ),
                   SliverToBoxAdapter(child: SizedBox(height: bottom)),
@@ -147,6 +184,33 @@ class GalleryScreen extends ConsumerWidget {
           },
         );
       },
+    );
+  }
+}
+
+/// Continue reading on a shelf: the series whose chapter was read last.
+class _ShelfContinue extends ConsumerWidget {
+  const _ShelfContinue({required this.shelf, required this.series});
+
+  /// The followed folder, as a readingKey.
+  final String shelf;
+
+  /// The shelf's series by name.
+  final Map<String, List<Album>> series;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final String? last = lastSeriesIn(
+      ref.watch(readingProgressProvider).value ??
+          const <String, ChapterProgress>{},
+      shelf,
+    );
+    final List<Album>? chapters = last == null
+        ? null
+        : series[last.substring(shelf.length + 1)];
+    return _Continue(
+      series: last ?? shelf,
+      chapters: chapters ?? const <Album>[],
     );
   }
 }
