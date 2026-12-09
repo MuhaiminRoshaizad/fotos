@@ -39,6 +39,9 @@ class GridSkeleton extends StatelessWidget {
                 ),
               ),
               GridView.count(
+                // Without it the grid adds the status bar's height above
+                // itself, pushing the tiles below where the real ones land.
+                padding: EdgeInsets.zero,
                 crossAxisCount: columns,
                 mainAxisSpacing: 2,
                 crossAxisSpacing: 2,
