@@ -277,6 +277,7 @@ class AlbumTile extends ConsumerWidget {
           for (final AlbumOption o in albumOptionsFor(
             album,
             chapter: readAsComic(modes, folder, shelves: shelves),
+            shelved: onShelf(shelves, album),
           ))
             LiftAction<Object>(
               o,

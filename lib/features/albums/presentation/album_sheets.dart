@@ -78,14 +78,19 @@ bool albumCanBeRenamed(Album album) =>
     !<String>{'camera', 'screenshots'}.contains(album.name.toLowerCase());
 
 /// The options [album]'s menu offers; Mark as read only for a [chapter],
-/// a folder read as Pages or Strip.
-List<AlbumOption> albumOptionsFor(Album album, {bool chapter = false}) =>
-    <AlbumOption>[
-      for (final AlbumOption o in AlbumOption.values)
-        if ((o != AlbumOption.rename || albumCanBeRenamed(album)) &&
-            (o != AlbumOption.read || chapter))
-          o,
-    ];
+/// a folder read as a comic, and no Sort for one [shelved], always in name
+/// order.
+List<AlbumOption> albumOptionsFor(
+  Album album, {
+  bool chapter = false,
+  bool shelved = false,
+}) => <AlbumOption>[
+  for (final AlbumOption o in AlbumOption.values)
+    if ((o != AlbumOption.rename || albumCanBeRenamed(album)) &&
+        (o != AlbumOption.read || chapter) &&
+        (o != AlbumOption.sort || !shelved))
+      o,
+];
 
 /// [album]'s folder as a [readingKey] when it is read as a comic, else
 /// null.
@@ -144,6 +149,7 @@ Future<Album?> showAlbumOptions(
       for (final AlbumOption o in albumOptionsFor(
         album,
         chapter: chapter != null,
+        shelved: onShelf(ref.read(shelvesProvider), album),
       ))
         SheetChoice<AlbumOption>(
           o,

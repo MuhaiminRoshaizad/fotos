@@ -9,6 +9,7 @@ import '../../../core/media/media_sort.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/platform/native_channel.dart';
 import '../data/album_prefs.dart';
+import '../data/galleries.dart';
 
 /// The album with [id], looked up fresh so renames and moves show at once.
 final albumProvider = FutureProvider.autoDispose.family<Album?, String>((
@@ -39,16 +40,34 @@ final albumItemsProvider = FutureProvider.autoDispose
       return ref.read(mediaRepositoryProvider).albumItems(album);
     });
 
+/// Whether [album] is a chapter on a shelf, inside a folder a gallery
+/// follows.
+bool onShelf(List<String> shelves, Album album) =>
+    shelfOf(shelves, albumKey(album)) != null;
+
+/// The order album [id] shows in: by name for a chapter on a shelf, whose
+/// pages are numbered files, else the sort chosen for it.
+final albumSortProvider = FutureProvider.autoDispose.family<MediaSort, String>((
+  Ref ref,
+  String id,
+) async {
+  final AlbumPrefs prefs = await ref.watch(albumPrefsProvider.future);
+  await ref.watch(galleriesProvider.future);
+  final Album? album = await ref.watch(albumProvider(id).future);
+  return album != null && onShelf(ref.watch(shelvesProvider), album)
+      ? const MediaSort(MediaSortBy.name)
+      : prefs.sortFor(id);
+});
+
 /// The album's items in its sort order. Sorted here rather than in the
 /// screen: mapping the screen's value drops the old list while a new one
 /// loads, and the grid then gives way to the skeleton and loses its place.
 final sortedAlbumItemsProvider = FutureProvider.autoDispose
     .family<List<AssetEntity>, String>((Ref ref, String id) async {
-      final AlbumPrefs prefs = await ref.watch(albumPrefsProvider.future);
+      final MediaSort sort = await ref.watch(albumSortProvider(id).future);
       final List<AssetEntity> items = await ref.watch(
         albumItemsProvider(id).future,
       );
-      final MediaSort sort = prefs.sortFor(id);
       return sort.apply(
         items,
         sizes: sort.by == MediaSortBy.size

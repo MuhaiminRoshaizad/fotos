@@ -34,6 +34,7 @@ class AlbumScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final Album? album = ref.watch(albumProvider(albumId)).value;
     final MediaSort sort =
+        ref.watch(albumSortProvider(albumId)).value ??
         (ref.watch(albumPrefsProvider).value ?? const AlbumPrefs()).sortFor(
           albumId,
         );
