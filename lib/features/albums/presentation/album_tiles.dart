@@ -433,17 +433,12 @@ class GalleryTile extends ConsumerWidget {
     final bool pinned =
         (ref.watch(albumPrefsProvider).value ?? const AlbumPrefs()).pinned
             .contains(gallery.id);
-    // A shelf counts its series and shows one cover for each.
+    // A shelf counts its series and leads its cover with one chapter of
+    // each, then later chapters, so a single series fills all four squares.
     final String? folder = gallery.folder;
     final Shelf? shelf = folder == null ? null : shelve(folder, albums);
     final bool shelved = shelf != null && shelf.series.isNotEmpty;
-    final List<Album> faces = shelved
-        ? <Album>[
-            for (final List<Album> chapters in shelf.series.values)
-              chapters.first,
-            ...shelf.albums,
-          ]
-        : albums;
+    final List<Album> faces = shelved ? _shelfFaces(shelf) : albums;
     final String count = shelved
         ? '${shelf.series.length} series'
         : Fmt.count(albums.length, 'album');
@@ -565,6 +560,24 @@ class SeriesTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Up to four albums for a shelf's cover, taking each pile (a series, or
+/// one plain album) in turn: first chapters first, then second ones.
+List<Album> _shelfFaces(Shelf shelf) {
+  final List<List<Album>> piles = <List<Album>>[
+    ...shelf.series.values,
+    for (final Album a in shelf.albums) <Album>[a],
+  ];
+  final List<Album> faces = <Album>[];
+  for (int i = 0; faces.length < 4; i++) {
+    final int before = faces.length;
+    for (final List<Album> pile in piles) {
+      if (faces.length < 4 && i < pile.length) faces.add(pile[i]);
+    }
+    if (faces.length == before) break;
+  }
+  return faces;
 }
 
 /// Where gallery [id]'s page lives, or with [series] the page of that

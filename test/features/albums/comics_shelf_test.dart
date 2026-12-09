@@ -194,6 +194,16 @@ void main() {
     await tester.tap(find.bySemanticsLabel('Albums').last);
     await tester.pumpAndSettle();
     expect(find.text('2 series'), findsOneWidget);
+    // The cover takes a first chapter of each series and the plain album,
+    // then fills up with later chapters instead of leaving squares empty.
+    expect(
+      <String>[
+        for (final Album a
+            in tester.widget<GalleryMosaic>(find.byType(GalleryMosaic)).albums)
+          a.id,
+      ],
+      <String>['3', '1', '5', '4'],
+    );
 
     await tester.tap(find.byType(GalleryTile));
     await tester.pumpAndSettle();
