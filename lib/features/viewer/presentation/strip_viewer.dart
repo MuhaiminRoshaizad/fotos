@@ -131,10 +131,16 @@ class _StripViewerState extends State<StripViewer> {
     );
   }
 
-  /// The page under the middle of the screen when scrolled to [offset].
+  /// The page under the middle of the screen when scrolled to [offset], or
+  /// the last page once the strip is at its end.
   int _pageAt(double offset) {
     final ScrollController? s = _scroll;
     if (s == null || !s.hasClients || _tops.length < 2) return _page;
+    // A chapter often ends on a short spread that never reaches the middle
+    // of the screen, so without this it would never count as read.
+    if (offset >= s.position.maxScrollExtent - 1) {
+      return widget.pages.length - 1;
+    }
     final double mid = offset + s.position.viewportDimension / 2;
     int lo = 0;
     int hi = widget.pages.length - 1;

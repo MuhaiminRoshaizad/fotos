@@ -93,6 +93,42 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
   });
 
+  testWidgets('scrolled to the end, the strip is on its last page even '
+      'when that page is shorter than half the screen', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final List<int> told = <int>[];
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: StripViewer(
+            title: 'Iron Orchard',
+            // Five pages 560 high, then a two-page spread only 316 high,
+            // the way many chapters end.
+            pages: <StripPage>[
+              for (int i = 0; i < 5; i++)
+                StripPage(aspect: 1000 / 1400, image: (_) => _pixel),
+              StripPage(aspect: 2027 / 1600, image: (_) => _pixel),
+            ],
+            index: 0,
+            onPage: told.add,
+          ),
+        ),
+      ),
+    );
+    final ScrollPosition pos = tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position;
+    pos.jumpTo(pos.maxScrollExtent);
+    await tester.pump();
+    expect(told.last, 5);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 2));
+  });
+
   testWidgets('the handle moves steadily down a strip of uneven pages', (
     WidgetTester tester,
   ) async {
