@@ -202,12 +202,25 @@ class ReadingProgressNotifier
 }
 
 /// Keeps [page] (from 0) of [total] as the place reached in [folder], when
-/// the folder is read as Pages or Strip. A folder looked through as photos,
-/// such as the camera's, keeps no progress and never shows as read. Called
-/// from a viewer's build, so it waits for the frame to end.
-void notePage(WidgetRef ref, String? folder, int page, int total) {
+/// the folder is read as a comic: on a shelf in [shelves], or in Pages or
+/// Strip. A folder looked through as photos, such as the camera's, keeps no
+/// progress and never shows as read. Called from a viewer's build, so it
+/// waits for the frame to end.
+void notePage(
+  WidgetRef ref,
+  String? folder,
+  int page,
+  int total, {
+  Iterable<String> shelves = const <String>[],
+}) {
   if (folder == null || page < 0 || total <= 0) return;
-  if (!readAsComic(ref.read(readModesProvider).value, folder)) return;
+  if (!readAsComic(
+    ref.read(readModesProvider).value,
+    folder,
+    shelves: shelves,
+  )) {
+    return;
+  }
   final ReadingProgressNotifier progress = ref.read(
     readingProgressProvider.notifier,
   );

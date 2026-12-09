@@ -92,7 +92,10 @@ List<AlbumOption> albumOptionsFor(Album album, {bool chapter = false}) =>
 Future<String?> chapterFolder(WidgetRef ref, Album album) async {
   final String? folder = await ref.read(albumFolderProvider(album.id).future);
   final Map<String, ReadMode> modes = await ref.read(readModesProvider.future);
-  return readAsComic(modes, folder) ? folder : null;
+  await ref.read(galleriesProvider.future);
+  return readAsComic(modes, folder, shelves: ref.read(shelvesProvider))
+      ? folder
+      : null;
 }
 
 /// Marks [folder], named [name], read, or unread when it is read. Returns

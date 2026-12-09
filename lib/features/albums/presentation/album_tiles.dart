@@ -248,7 +248,9 @@ class AlbumTile extends ConsumerWidget {
         ref.watch(readingProgressProvider).value ??
         const <String, ChapterProgress>{};
     final Map<String, ReadMode>? modes = ref.watch(readModesProvider).value;
-    final String? folder = reading.isEmpty && (modes?.isEmpty ?? true)
+    final List<String> shelves = ref.watch(shelvesProvider);
+    final String? folder =
+        reading.isEmpty && (modes?.isEmpty ?? true) && shelves.isEmpty
         ? null
         : ref.watch(albumFolderProvider(album.id)).value;
     final ChapterProgress? progress = folder == null ? null : reading[folder];
@@ -274,7 +276,7 @@ class AlbumTile extends ConsumerWidget {
           ),
           for (final AlbumOption o in albumOptionsFor(
             album,
-            chapter: readAsComic(modes, folder),
+            chapter: readAsComic(modes, folder, shelves: shelves),
           ))
             LiftAction<Object>(
               o,

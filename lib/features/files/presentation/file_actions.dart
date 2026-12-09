@@ -120,9 +120,12 @@ Future<void> showEntryActions(
   final String? key = root == null || !entry.isFolder
       ? null
       : readingKeyAt(entry.path, root);
+  final Map<String, ReadMode> modes = await ref.read(readModesProvider.future);
+  await ref.read(galleriesProvider.future);
   final bool chapter = readAsComic(
-    await ref.read(readModesProvider.future),
+    modes,
     key,
+    shelves: ref.read(shelvesProvider),
   );
   final bool read =
       chapter &&

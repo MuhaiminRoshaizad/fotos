@@ -354,3 +354,13 @@ final AsyncNotifierProvider<GalleriesNotifier, List<Gallery>>
 galleriesProvider = AsyncNotifierProvider<GalleriesNotifier, List<Gallery>>(
   GalleriesNotifier.new,
 );
+
+/// The folders galleries follow, as readingKeys: the shelves, inside which
+/// every chapter is read as a comic.
+final shelvesProvider = Provider<List<String>>(
+  (Ref ref) => <String>[
+    for (final Gallery g
+        in ref.watch(galleriesProvider).value ?? const <Gallery>[])
+      if (g.folder != null) g.folder!,
+  ],
+);

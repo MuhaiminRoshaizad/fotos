@@ -11,6 +11,7 @@ import 'package:video_player/video_player.dart';
 import '../../../app/work_rings.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/media/read_mode.dart';
+import '../../albums/data/galleries.dart' show shelvesProvider;
 import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/video/playback_watch.dart';
@@ -86,6 +87,7 @@ class _FileMediaViewerState extends ConsumerState<FileMediaViewer> {
       _folderIn(ref.read(storageRootProvider).value),
       pictures.indexOf(e),
       pictures.length,
+      shelves: ref.read(shelvesProvider),
     );
     final ValueChanged<FileEntry>? onShow = widget.onShow;
     if (onShow == null || e.path == _shown) return;
@@ -122,10 +124,17 @@ class _FileMediaViewerState extends ConsumerState<FileMediaViewer> {
   }
 
   Future<void> _chooseReadMode(String folder) async {
-    final ReadMode now = readModeFor(ref.read(readModesProvider).value, folder);
+    final List<String> shelves = ref.read(shelvesProvider);
+    final ReadMode now = readModeFor(
+      ref.read(readModesProvider).value,
+      folder,
+      shelves: shelves,
+    );
     final ReadMode? next = await chooseReadMode(context, now);
     if (next == null || next == now) return;
-    await ref.read(readModesProvider.notifier).set(folder, next);
+    await ref
+        .read(readModesProvider.notifier)
+        .set(folder, next, shelves: shelves);
   }
 
   /// Pages mode: the left or right third turns the page, the middle shows
@@ -153,6 +162,7 @@ class _FileMediaViewerState extends ConsumerState<FileMediaViewer> {
     final ReadMode mode = readModeFor(
       ref.watch(readModesProvider).value,
       folder,
+      shelves: ref.watch(shelvesProvider),
     );
     if (mode == ReadMode.strip && folder != null) {
       final List<FileEntry> pictures = _pictures;

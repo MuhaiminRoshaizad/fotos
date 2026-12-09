@@ -22,6 +22,7 @@ import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/toast.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/media/reading_progress.dart';
+import '../../albums/data/galleries.dart' show shelvesProvider;
 import '../../video_editor/presentation/video_editor_screen.dart';
 import 'details_sheet.dart';
 import 'video_page.dart';
@@ -130,7 +131,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         for (final AssetEntity i in _items)
           if (i.type != AssetType.video) i,
       ];
-      notePage(ref, widget.args.folder, pictures.indexOf(e), pictures.length);
+      notePage(
+        ref,
+        widget.args.folder,
+        pictures.indexOf(e),
+        pictures.length,
+        shelves: ref.read(shelvesProvider),
+      );
     }
     final ValueChanged<AssetEntity>? onShow = widget.args.onShow;
     if (onShow == null || e.id == _shown) return;
@@ -171,16 +178,26 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// While the editor is open its own player plays, and this one waits.
   bool _editing = false;
 
-  ReadMode get _mode =>
-      readModeFor(ref.watch(readModesProvider).value, widget.args.folder);
+  ReadMode get _mode => readModeFor(
+    ref.watch(readModesProvider).value,
+    widget.args.folder,
+    shelves: ref.watch(shelvesProvider),
+  );
 
   Future<void> _chooseReadMode() async {
     final String? folder = widget.args.folder;
     if (folder == null) return;
-    final ReadMode now = readModeFor(ref.read(readModesProvider).value, folder);
+    final List<String> shelves = ref.read(shelvesProvider);
+    final ReadMode now = readModeFor(
+      ref.read(readModesProvider).value,
+      folder,
+      shelves: shelves,
+    );
     final ReadMode? next = await chooseReadMode(context, now);
     if (next == null || next == now) return;
-    await ref.read(readModesProvider.notifier).set(folder, next);
+    await ref
+        .read(readModesProvider.notifier)
+        .set(folder, next, shelves: shelves);
   }
 
   void _takeLibrary(List<AssetEntity> all) {
@@ -430,6 +447,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final ReadMode mode = readModeFor(
       ref.read(readModesProvider).value,
       widget.args.folder,
+      shelves: ref.read(shelvesProvider),
     );
     if (mode != ReadMode.pages) return _setChrome(!_chrome);
     final double third = MediaQuery.sizeOf(context).width / 3;

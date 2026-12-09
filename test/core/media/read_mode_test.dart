@@ -52,4 +52,72 @@ void main() {
     expect(mode('Comic/Read/Iron Orchard'), ReadMode.strip);
     expect(mode('Comic/Album/Night Ferry'), ReadMode.photos);
   });
+
+  group('on a shelf', () {
+    const List<String> shelves = <String>['comics/album'];
+    ReadMode onShelf(String folder) =>
+        readModeFor(c.read(readModesProvider).value, folder, shelves: shelves);
+
+    test('a new series starts in the mode last used anywhere on it', () async {
+      await c
+          .read(readModesProvider.notifier)
+          .set('comics/album/Haikyuu/Ch 001', ReadMode.strip, shelves: shelves);
+      expect(onShelf('comics/album/Berserk/Ch 001'), ReadMode.strip);
+      // Off the shelf, or without knowing the shelves, nothing changes.
+      expect(onShelf('Download/Berserk/Ch 001'), ReadMode.photos);
+      expect(mode('comics/album/Berserk/Ch 001'), ReadMode.photos);
+      await c
+          .read(readModesProvider.notifier)
+          .set('comics/album/Berserk/Ch 001', ReadMode.pages, shelves: shelves);
+      expect(onShelf('comics/album/Dune/Ch 001'), ReadMode.pages);
+      // A series keeps the mode chosen inside it.
+      expect(onShelf('comics/album/Haikyuu/Ch 002'), ReadMode.strip);
+    });
+
+    test('every chapter on it is a comic, read as photos too', () {
+      expect(
+        readAsComic(
+          const <String, ReadMode>{},
+          'comics/album/Haikyuu/Ch 001',
+          shelves: shelves,
+        ),
+        isTrue,
+      );
+      expect(
+        readAsComic(
+          const <String, ReadMode>{},
+          'DCIM/Camera',
+          shelves: shelves,
+        ),
+        isFalse,
+      );
+      // The followed folder itself is the shelf, not a chapter.
+      expect(
+        readAsComic(
+          const <String, ReadMode>{},
+          'comics/album',
+          shelves: shelves,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a moved shelf keeps the mode its new series start in', () async {
+      final ReadModesNotifier modes = c.read(readModesProvider.notifier);
+      await modes.set(
+        'comics/album/Haikyuu/Ch 001',
+        ReadMode.strip,
+        shelves: shelves,
+      );
+      await modes.follow(<String, String>{'comics/album': 'comics/read'});
+      expect(
+        readModeFor(
+          c.read(readModesProvider).value,
+          'comics/read/Berserk/Ch 001',
+          shelves: const <String>['comics/read'],
+        ),
+        ReadMode.strip,
+      );
+    });
+  });
 }
