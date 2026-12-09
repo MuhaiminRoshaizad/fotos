@@ -662,13 +662,37 @@ Future<String?> _usualTarget(WidgetRef ref, String from) async {
       ? null
       : await ref.read(storageRootProvider.future);
   String abs(String key) => p.joinAll(<String>[root!, ...key.split('/')]);
+  // With two libraries (comics/source beside comics/album, books/source
+  // beside books/album) a chapter goes to the one its source sits in.
+  final List<String> at = root == null
+      ? const <String>[]
+      : p.split(p.relative(from, from: root));
+  int shared(String key) {
+    final List<String> parts = key.split('/');
+    int n = 0;
+    while (n < parts.length && n < at.length && parts[n] == at[n]) {
+      n++;
+    }
+    return n;
+  }
+
+  // Nearest first; equally near ones keep the galleries' order.
+  List<String> nearest(List<String> keys) {
+    final List<int> order = List<int>.generate(keys.length, (int i) => i)
+      ..sort((int a, int b) {
+        final int by = shared(keys[b]).compareTo(shared(keys[a]));
+        return by != 0 ? by : a.compareTo(b);
+      });
+    return <String>[for (final int i in order) keys[i]];
+  }
+
   for (final String dir in <String>[
     ?kept,
-    for (final String f in named) abs(f),
+    for (final String f in nearest(named)) abs(f),
   ]) {
     if (dir != from && await Directory(dir).exists()) return dir;
   }
-  for (final String f in shelves) {
+  for (final String f in nearest(shelves)) {
     if (abs(f) != from) return abs(f);
   }
   return null;

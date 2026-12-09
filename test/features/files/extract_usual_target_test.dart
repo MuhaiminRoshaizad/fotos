@@ -215,6 +215,54 @@ void main() {
     );
   });
 
+  testWidgets('with two libraries, a new series goes onto the shelf '
+      'beside its source, not the first one followed', (
+    WidgetTester tester,
+  ) async {
+    source = p.join(root.path, 'books', 'source', 'Haikyuu');
+    Directory(source).createSync(recursive: true);
+    File(p.join(source, 'Ch 5.cbz')).writeAsStringSync('zip');
+    Album chapter(String id, String path) => Album(
+      id: id,
+      name: 'Ch 001',
+      count: 1,
+      path: AssetPathEntity(id: id, name: 'Ch 001'),
+      cover: AssetEntity(
+        id: 'c$id',
+        typeInt: 1,
+        width: 1,
+        height: 1,
+        relativePath: path,
+      ),
+    );
+    await openSheet(
+      tester,
+      media: FakeMediaRepository()
+        ..albumList = <Album>[
+          chapter('1', 'comics/album/Berserk/Ch 001/'),
+          chapter('2', 'books/album/Dune/Ch 001/'),
+        ],
+      before: (ProviderContainer c) async {
+        await c.read(galleriesProvider.future);
+        await c
+            .read(galleriesProvider.notifier)
+            .follow('comics', 'comics/album');
+        await c.read(galleriesProvider.notifier).follow('books', 'books/album');
+      },
+    );
+    await tester.tap(find.text('Extract to Haikyuu'));
+    for (int i = 0; i < 50 && targets.isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump();
+    }
+    await tester.pump();
+    expect(targets, <String>[
+      p.join(root.path, 'books', 'album', 'Haikyuu', 'Ch 5'),
+    ]);
+  });
+
   testWidgets('the folder last picked for this source comes first', (
     WidgetTester tester,
   ) async {
