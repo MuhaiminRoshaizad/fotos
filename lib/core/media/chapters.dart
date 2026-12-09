@@ -35,9 +35,9 @@ String? previousChapter(List<String> names, String current) {
 
 /// Where Continue reading opens in [series] (a readingKey) whose chapters
 /// are the folders [names]: the chapter read last at its page, or, once
-/// that one is finished, the next chapter where it was left (its first
-/// page if never opened). Null before any chapter is read and after the
-/// last one is finished.
+/// that one is finished, the first chapter after it not yet finished,
+/// where it was left (its first page if never opened). Null before any
+/// chapter is read and when every chapter after it is finished.
 ({String folder, int page})? continueAt(
   Map<String, ChapterProgress> all,
   String series,
@@ -47,12 +47,14 @@ String? previousChapter(List<String> names, String current) {
   if (last == null) return null;
   final ChapterProgress p = all[last]!;
   if (!p.read) return (folder: last, page: p.page);
-  final String? next = nextChapter(names, last.substring(series.length + 1));
-  if (next == null) return null;
-  final String folder = '$series/$next';
-  final ChapterProgress? started = all[folder];
-  return (
-    folder: folder,
-    page: started == null || started.read ? 0 : started.page,
-  );
+  // Rereading an earlier chapter must not send Continue reading back
+  // through chapters already finished.
+  String? next = last.substring(series.length + 1);
+  while ((next = nextChapter(names, next!)) != null) {
+    final ChapterProgress? started = all['$series/$next'];
+    if (started == null || !started.read) {
+      return (folder: '$series/$next', page: started?.page ?? 0);
+    }
+  }
+  return null;
 }

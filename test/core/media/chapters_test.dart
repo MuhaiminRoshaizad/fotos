@@ -82,6 +82,32 @@ void continueTests() {
     expect(to?.page, 15);
   });
 
+  test('after a finished chapter it skips chapters already finished, as '
+      'when an earlier chapter is read again', () {
+    final ({String folder, int page})? to = continueAt(
+      <String, ChapterProgress>{
+        'comics/Haikyuu/Ch 001': _p(24, 25, 9, read: true),
+        'comics/Haikyuu/Ch 002': _p(24, 25, 5, read: true),
+      },
+      'comics/Haikyuu',
+      names,
+    );
+    expect(to?.folder, 'comics/Haikyuu/Ch 003');
+    expect(to?.page, 0);
+    expect(
+      continueAt(
+        <String, ChapterProgress>{
+          'comics/Haikyuu/Ch 001': _p(24, 25, 9, read: true),
+          'comics/Haikyuu/Ch 002': _p(24, 25, 5, read: true),
+          'comics/Haikyuu/Ch 003': _p(19, 20, 1, read: true),
+        },
+        'comics/Haikyuu',
+        names,
+      ),
+      isNull,
+    );
+  });
+
   test('nothing to continue before reading, or after the last chapter', () {
     expect(
       continueAt(const <String, ChapterProgress>{}, 'comics/Haikyuu', names),
