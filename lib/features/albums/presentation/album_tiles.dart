@@ -21,6 +21,7 @@ import '../data/galleries.dart';
 import 'album_sheets.dart';
 import 'albums_providers.dart';
 import 'gallery_sheets.dart';
+import 'open_chapter.dart';
 
 /// Columns of album tiles at this screen width: two on phones, more on
 /// tablets so covers stay a sensible size.
@@ -105,6 +106,7 @@ class _PinBadge extends StatelessWidget {
 
 /// The hold menu's Select, which starts selecting with that tile.
 const Object _select = 'select';
+const Object _showPages = 'pages';
 
 /// Whose selection the Albums tab's tiles join.
 const String albumsSelectionOwner = 'albums';
@@ -255,6 +257,8 @@ class AlbumTile extends ConsumerWidget {
         : ref.watch(albumFolderProvider(album.id)).value;
     final ChapterProgress? progress = folder == null ? null : reading[folder];
     final bool read = progress?.read ?? false;
+    // A chapter on a shelf opens in the reader; its pages are in the menu.
+    final bool shelved = onShelf(shelves, album);
     // The cover lifts out of its square with the album's menu under it.
     Future<void> hold() async {
       final Object? choice = await showLiftMenu<Object>(
@@ -269,6 +273,12 @@ class AlbumTile extends ConsumerWidget {
               : _coverImage(cover),
         ),
         actions: <LiftAction<Object>>[
+          if (shelved)
+            const LiftAction<Object>(
+              _showPages,
+              'Show pages',
+              CupertinoIcons.square_grid_2x2,
+            ),
           const LiftAction<Object>(
             _select,
             'Select',
@@ -277,7 +287,7 @@ class AlbumTile extends ConsumerWidget {
           for (final AlbumOption o in albumOptionsFor(
             album,
             chapter: readAsComic(modes, folder, shelves: shelves),
-            shelved: onShelf(shelves, album),
+            shelved: shelved,
           ))
             LiftAction<Object>(
               o,
@@ -289,6 +299,10 @@ class AlbumTile extends ConsumerWidget {
       );
       if (choice == null || !context.mounted) return;
       if (choice == _select) return onSelect();
+      if (choice == _showPages) {
+        context.push('/albums/folder/${album.id}');
+        return;
+      }
       await runAlbumOption(context, ref, album, choice as AlbumOption);
     }
 
@@ -304,6 +318,8 @@ class AlbumTile extends ConsumerWidget {
       count: Fmt.count(album.count, 'item'),
       onTap: selecting
           ? () => ref.read(selectionProvider.notifier).toggle(album.id)
+          : shelved
+          ? () => openChapter(context, ref, album)
           : () => context.push('/albums/folder/${album.id}'),
       onLongPress: hold,
       picture: Stack(

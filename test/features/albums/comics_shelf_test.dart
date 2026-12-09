@@ -10,6 +10,7 @@ import 'package:fotos/core/media/reading_progress.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
 import 'package:fotos/features/albums/data/galleries.dart';
 import 'package:fotos/features/albums/presentation/album_tiles.dart';
+import 'package:fotos/features/viewer/presentation/viewer_screen.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -158,7 +159,21 @@ void main() {
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
-          mediaRepositoryProvider.overrideWithValue(FakeMediaRepository()),
+          // Every chapter holds the same ten pages, extracted newest first.
+          mediaRepositoryProvider.overrideWithValue(
+            FakeMediaRepository(
+              items: <AssetEntity>[
+                for (int i = 10; i >= 1; i--)
+                  AssetEntity(
+                    id: 'p$i',
+                    typeInt: 1,
+                    width: 1,
+                    height: 1,
+                    title: '${'$i'.padLeft(3, '0')}.jpg',
+                  ),
+              ],
+            ),
+          ),
           albumsProvider.overrideWith(
             (Ref ref) async => <Album>[
               _album('1', 'comics/album/Haikyuu/Ch 001'),
@@ -238,8 +253,42 @@ void main() {
     expect(find.text('Loose'), findsNothing);
     expect(backTo(), 'comics');
 
+    // A chapter opens straight into the reader where it was left, in
+    // page order.
+    String? reading() {
+      final ViewerArgs a = tester
+          .widget<ViewerScreen>(find.byType(ViewerScreen))
+          .args;
+      return a.items[a.index].title;
+    }
+
+    Future<void> closeReader() async {
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.text('Ch 002'));
+    await tester.pumpAndSettle();
+    expect(reading(), '004.jpg');
+    await closeReader();
+
+    // A finished one starts again at page 1.
+    await c.read(readingProgressProvider.notifier).markRead(<String>[
+      'comics/album/Berserk/Ch 001',
+    ]);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ch 001'));
     await tester.pumpAndSettle();
+    expect(reading(), '001.jpg');
+    await closeReader();
+
+    // Its pages are a press and hold away, listed by name.
+    await tester.longPress(find.text('Ch 001'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sort'), findsNothing);
+    await tester.tap(find.text('Show pages'));
+    await tester.pumpAndSettle();
+    expect(find.byType(ViewerScreen), findsNothing);
     expect(backTo(), 'Berserk');
   });
 }

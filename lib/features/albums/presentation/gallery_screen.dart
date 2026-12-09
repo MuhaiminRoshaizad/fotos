@@ -18,7 +18,7 @@ import 'continue_reading.dart';
 import 'album_selection.dart';
 import 'album_tiles.dart';
 import 'gallery_sheets.dart';
-import '../../viewer/presentation/viewer_screen.dart';
+import 'open_chapter.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 
 /// A gallery's albums, in the gallery's own order. A gallery following a
@@ -247,7 +247,7 @@ class _Continue extends ConsumerWidget {
       return AnimatedSize(duration: time, child: const SizedBox(width: 0));
     }
     final List<AssetEntity>? items = ref
-        .watch(albumItemsProvider(chapter.id))
+        .watch(sortedAlbumItemsProvider(chapter.id))
         .value;
     final List<AssetEntity> pictures = <AssetEntity>[
       for (final AssetEntity e in items ?? const <AssetEntity>[])
@@ -269,16 +269,7 @@ class _Continue extends ConsumerWidget {
           cover: page < pictures.length ? pictures[page] : null,
           onTap: () {
             if (items == null || page >= pictures.length) return;
-            context.push(
-              '/viewer',
-              extra: ViewerArgs(
-                items: items,
-                index: items.indexOf(pictures[page]),
-                heroPrefix: 'continue-${chapter.id}',
-                folder: to.folder,
-                title: chapter.name,
-              ),
-            );
+            openChapter(context, ref, chapter, page: page);
           },
         ),
       ),
