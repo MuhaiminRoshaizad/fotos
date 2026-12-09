@@ -128,26 +128,41 @@ class Shelf {
   final List<Album> albums;
 }
 
+/// The series a folder [key] belongs to on the shelf of a gallery
+/// following [folder]: the folder right below [folder] that holds it, or
+/// null when [key] is not that deep inside.
+String? seriesIn(String folder, String? key) {
+  if (key == null || !key.startsWith('$folder/')) return null;
+  final List<String> below = key.substring(folder.length + 1).split('/');
+  return below.length < 2 ? null : below.first;
+}
+
 /// [inside], the albums of the gallery following [folder] in its order,
 /// laid out as a [Shelf].
 Shelf shelve(String folder, List<Album> inside) {
   final Map<String, List<Album>> series = <String, List<Album>>{};
   final List<Album> albums = <Album>[];
   for (final Album a in inside) {
-    final String? key = albumKey(a);
-    final List<String> below = key == null || !key.startsWith('$folder/')
-        ? const <String>[]
-        : key.substring(folder.length + 1).split('/');
-    if (below.length < 2) {
+    final String? name = seriesIn(folder, albumKey(a));
+    if (name == null) {
       albums.add(a);
     } else {
-      (series[below.first] ??= <Album>[]).add(a);
+      (series[name] ??= <Album>[]).add(a);
     }
   }
   return Shelf(<String, List<Album>>{
     for (final String name in series.keys.toList()..sort(naturalCompare))
       name: series[name]!,
   }, albums);
+}
+
+/// The page an album is opened from, for its back button: its series on a
+/// shelf, else its gallery, else Albums.
+String albumParentTitle(List<Gallery> galleries, Album a) {
+  final Gallery? g = galleryOf(galleries, a.id);
+  if (g == null) return 'Albums';
+  final String? f = g.folder;
+  return (f == null ? null : seriesIn(f, albumKey(a))) ?? g.name;
 }
 
 /// The one gallery holding every album inside [folder] (a [readingKey])

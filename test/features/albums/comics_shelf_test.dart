@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoNavigationBarBackButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -177,6 +178,13 @@ void main() {
     final ProviderContainer c = ProviderScope.containerOf(
       tester.element(find.byType(FotosApp)),
     );
+    // The name the back button shows on the page on top.
+    String? backTo() => tester
+        .widgetList<CupertinoNavigationBarBackButton>(
+          find.byType(CupertinoNavigationBarBackButton),
+        )
+        .lastOrNull
+        ?.previousPageTitle;
     await c.read(readingProgressProvider.notifier).markRead(<String>[
       'comics/album/Haikyuu/Ch 001',
     ]);
@@ -189,6 +197,7 @@ void main() {
 
     await tester.tap(find.byType(GalleryTile));
     await tester.pumpAndSettle();
+    expect(backTo(), 'Albums');
     expect(
       <String>[
         for (final SeriesTile t in tester.widgetList<SeriesTile>(
@@ -217,5 +226,10 @@ void main() {
     );
     expect(find.text('Ch 002 · page 4 of 10'), findsOneWidget);
     expect(find.text('Loose'), findsNothing);
+    expect(backTo(), 'comics');
+
+    await tester.tap(find.text('Ch 001'));
+    await tester.pumpAndSettle();
+    expect(backTo(), 'Berserk');
   });
 }

@@ -21,6 +21,7 @@ import '../../../core/widgets/large_title_scaffold.dart';
 import '../../../core/widgets/scroll_handle.dart';
 import '../../viewer/presentation/viewer_screen.dart';
 import '../data/album_prefs.dart';
+import '../data/galleries.dart';
 import 'album_sheets.dart';
 import 'albums_providers.dart';
 
@@ -45,6 +46,12 @@ class AlbumScreen extends ConsumerWidget {
     return MediaListScreen(
       owner: 'album-$albumId',
       title: album?.name ?? '',
+      backLabel: album == null
+          ? 'Albums'
+          : albumParentTitle(
+              ref.watch(galleriesProvider).value ?? const <Gallery>[],
+              album,
+            ),
       readingFolder: ref.watch(albumFolderProvider(albumId)).value,
       items: items,
       grouped: sort.groupsByDate,
@@ -111,6 +118,7 @@ class MediaListScreen extends ConsumerStatefulWidget {
     required this.emptyTitle,
     required this.emptyMessage,
     this.actions = const <Widget>[],
+    this.backLabel = 'Albums',
     this.readingFolder,
     this.favouritesFirst = false,
     this.sizes,
@@ -131,6 +139,9 @@ class MediaListScreen extends ConsumerStatefulWidget {
 
   /// Bar buttons after Select.
   final List<Widget> actions;
+
+  /// The previous page's title, on the back button.
+  final String backLabel;
 
   /// The folder these come from, as a reading key, so the viewer can
   /// read them as pages or a strip; null for a mixed list.
@@ -261,7 +272,7 @@ class _MediaListScreenState extends ConsumerState<MediaListScreen>
                 onPressed: () =>
                     selection.setIds(list.map((AssetEntity e) => e.id).toSet()),
               )
-            : const BackBarButton(label: 'Albums'),
+            : BackBarButton(label: widget.backLabel),
         trailing: selecting
             ? <Widget>[
                 BarButton.text(

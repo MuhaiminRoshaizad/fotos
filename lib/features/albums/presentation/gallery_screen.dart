@@ -47,6 +47,9 @@ class GalleryScreen extends ConsumerWidget {
     final String? shown = series == null ? folder : '$folder/$series';
     return LargeTitleScaffold(
       title: series ?? g?.name ?? '',
+      leading: BackBarButton(
+        label: series == null ? 'Albums' : g?.name ?? 'Albums',
+      ),
       subtitle: shown == null
           ? null
           : 'Follows ${shown.split('/').join(' › ')}',
