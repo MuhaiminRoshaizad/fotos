@@ -3,12 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/format/formatters.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/media_repository.dart';
-import '../../../core/media/media_thumb.dart';
 import '../../../core/media/read_mode.dart';
 import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -75,9 +75,16 @@ AssetEntity? albumCover(WidgetRef ref, Album album, AlbumPrefs prefs) {
   return ref.watch(assetByIdProvider(id)).value ?? album.cover;
 }
 
+// Covers decode from the file. Android's stored thumbnails
+// (MediaThumbProvider) are 480x270 for a video and look soft stretched
+// over a cover this size, and there are few covers to load anyway.
 Widget _coverImage(AssetEntity cover) => Image(
   key: ValueKey<String>(cover.id),
-  image: MediaThumbProvider(cover, 384),
+  image: AssetEntityImageProvider(
+    cover,
+    isOriginal: false,
+    thumbnailSize: const ThumbnailSize.square(384),
+  ),
   fit: BoxFit.cover,
 );
 
