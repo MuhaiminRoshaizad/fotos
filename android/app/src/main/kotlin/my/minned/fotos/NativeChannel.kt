@@ -238,6 +238,14 @@ class NativeChannel(
                     call.argument<Int>("px")!!,
                 )
             }
+            "mediaThumbnail" -> background(result, thumbs) {
+                FilesNative.mediaThumbnail(
+                    activity,
+                    call.argument<String>("id")!!.toLong(),
+                    call.argument<Boolean>("video")!!,
+                    call.argument<Int>("px")!!,
+                )
+            }
             "videoFramesOpen" -> {
                 val id = nextFrameReader.incrementAndGet()
                 frameReaders[id] = VideoFrameReader(

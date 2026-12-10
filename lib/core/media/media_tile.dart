@@ -1,13 +1,13 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:photo_manager/photo_manager.dart';
-import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 
 import '../format/formatters.dart';
 import '../theme/app_tokens.dart';
 import '../widgets/corner_badge.dart';
 import '../widgets/select_check.dart';
 import 'media_flight.dart';
+import 'media_thumb.dart';
 import 'motion_name.dart';
 import 'video_length.dart';
 
@@ -50,27 +50,27 @@ class MediaTile extends StatelessWidget {
           c.maxWidth,
           MediaQuery.devicePixelRatioOf(context),
         );
-        final Widget image = Image(
-          image: AssetEntityImageProvider(
-            asset,
-            isOriginal: false,
-            thumbnailSize: ThumbnailSize.square(px),
-          ),
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          frameBuilder: (_, Widget child, int? frame, bool sync) {
-            if (sync) return child;
-            return AnimatedOpacity(
-              opacity: frame == null ? 0 : 1,
-              duration: AppMotion.short,
-              child: child,
-            );
-          },
-          errorBuilder: (_, _, _) => Center(
-            child: Icon(
-              CupertinoIcons.exclamationmark_triangle,
-              size: AppIconSize.dense,
-              color: cs.onSurfaceVariant,
+        final MediaThumbProvider provider = MediaThumbProvider(asset, px);
+        final Widget image = AfterSettle(
+          provider: provider,
+          child: Image(
+            image: provider,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+            frameBuilder: (_, Widget child, int? frame, bool sync) {
+              if (sync) return child;
+              return AnimatedOpacity(
+                opacity: frame == null ? 0 : 1,
+                duration: AppMotion.short,
+                child: child,
+              );
+            },
+            errorBuilder: (_, _, _) => Center(
+              child: Icon(
+                CupertinoIcons.exclamationmark_triangle,
+                size: AppIconSize.dense,
+                color: cs.onSurfaceVariant,
+              ),
             ),
           ),
         );

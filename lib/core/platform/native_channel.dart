@@ -360,6 +360,17 @@ class NativeChannel {
         'px': px,
       });
 
+  /// Android's stored thumbnail for MediaStore item [id], as JPEG bytes.
+  Future<Uint8List?> mediaThumbnail(
+    String id, {
+    required bool video,
+    required int px,
+  }) => _channel.invokeMethod<Uint8List>('mediaThumbnail', <String, Object>{
+    'id': id,
+    'video': video,
+    'px': px,
+  });
+
   /// A picture or video file's thumbnail as JPEG bytes about [px] across,
   /// from Android's own thumbnail store where it knows the file, or null.
   Future<Uint8List?> thumbnail(String path, int px) =>

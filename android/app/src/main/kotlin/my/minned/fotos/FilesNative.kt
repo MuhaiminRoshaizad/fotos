@@ -348,6 +348,29 @@ object FilesNative {
             .toByteArray()
     }
 
+    /**
+     * Android's stored thumbnail of MediaStore item [id] as JPEG bytes, about
+     * [px] across or smaller; null when there is none. Quick because the
+     * system keeps it ready, where decoding the original takes up to a second.
+     */
+    fun mediaThumbnail(context: Context, id: Long, video: Boolean, px: Int): ByteArray? {
+        val base = if (video) {
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        } else {
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        }
+        val bitmap = try {
+            context.contentResolver.loadThumbnail(
+                ContentUris.withAppendedId(base, id), Size(px, px), null,
+            )
+        } catch (_: Exception) {
+            return null
+        }
+        return ByteArrayOutputStream()
+            .also { bitmap.compress(Bitmap.CompressFormat.JPEG, 85, it) }
+            .toByteArray()
+    }
+
     private fun storeThumbnail(context: Context, path: String, px: Int): Bitmap? {
         val files = MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL)
         val columns = arrayOf(MediaStore.Files.FileColumns._ID, MediaStore.Files.FileColumns.MEDIA_TYPE)

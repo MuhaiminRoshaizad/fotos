@@ -16,6 +16,7 @@ import '../../../core/media/animated.dart';
 import '../../../core/media/media_actions.dart';
 import '../../../core/media/media_flight.dart';
 import '../../../core/media/media_providers.dart';
+import '../../../core/media/media_thumb.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/motion.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -419,14 +420,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       loadStateChanged: (ExtendedImageState s) {
         if (s.extendedImageLoadState == LoadState.loading) {
           // The grid thumbnail stands in until the large decode lands.
-          return Image(
-            image: AssetEntityImageProvider(
-              e,
-              isOriginal: false,
-              thumbnailSize: const ThumbnailSize.square(384),
-            ),
-            fit: BoxFit.contain,
-          );
+          return Image(image: MediaThumbProvider(e, 384), fit: BoxFit.contain);
         }
         if (s.extendedImageLoadState == LoadState.failed) {
           return const Center(
@@ -695,11 +689,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                         child: Opacity(
                           opacity: on ? 1 : 0.6,
                           child: Image(
-                            image: AssetEntityImageProvider(
-                              _items[i],
-                              isOriginal: false,
-                              thumbnailSize: const ThumbnailSize.square(160),
-                            ),
+                            image: MediaThumbProvider(_items[i], 160),
                             fit: BoxFit.cover,
                             gaplessPlayback: true,
                           ),
