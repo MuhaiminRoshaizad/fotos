@@ -326,6 +326,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                     opacity: widget.chrome ? 1 : 0,
                     duration: AppMotion.short,
                     child: _Controls(
+                      active: widget.active,
                       path: _file!.path,
                       modified: widget.asset.modifiedDateSecond ?? 0,
                       controller: c,
@@ -442,6 +443,7 @@ class _Pill extends StatelessWidget {
 /// Play/pause, time, loop and mute, and the filmstrip scrubber.
 class _Controls extends ConsumerWidget {
   const _Controls({
+    required this.active,
     required this.path,
     required this.modified,
     required this.controller,
@@ -453,6 +455,7 @@ class _Controls extends ConsumerWidget {
     required this.onScrubEnd,
   });
 
+  final bool active;
   final String path;
   final int modified;
   final VideoPlayerController controller;
@@ -552,6 +555,7 @@ class _Controls extends ConsumerWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           _Filmstrip(
+            active: active,
             path: path,
             modified: modified,
             controller: controller,
@@ -573,6 +577,7 @@ class _Controls extends ConsumerWidget {
 /// is read, those nearest the playhead first.
 class _Filmstrip extends ConsumerWidget {
   const _Filmstrip({
+    required this.active,
     required this.path,
     required this.modified,
     required this.controller,
@@ -584,6 +589,10 @@ class _Filmstrip extends ConsumerWidget {
   });
 
   static const int _slots = 8;
+
+  /// Whether this video is the page on screen. A page beside it reads no
+  /// frames, so the one being watched gets every reader.
+  final bool active;
 
   final String path;
 
@@ -608,7 +617,9 @@ class _Filmstrip extends ConsumerWidget {
         (from: length * i ~/ _slots, until: length * (i + 1) ~/ _slots),
     ];
     if (length > 0) {
-      frames.want(slots, focus: position.inMilliseconds);
+      active
+          ? frames.want(slots, focus: position.inMilliseconds)
+          : frames.want(const <Stretch>[], focus: 0);
     }
     final double f = total.inMilliseconds == 0
         ? 0
