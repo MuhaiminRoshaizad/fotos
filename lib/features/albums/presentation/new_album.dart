@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:skeletonizer/skeletonizer.dart';
 
 import '../../../core/format/formatters.dart';
 import '../../../core/haptics/app_haptics.dart';
@@ -51,14 +52,13 @@ Future<bool> addPhotosTo(
   WidgetRef ref,
   String name,
 ) async {
-  final List<AssetEntity> library = await ref.read(
-    libraryProvider(MediaKind.all).future,
-  );
-  if (!context.mounted) return false;
+  // The sheet opens at once and loads the library itself. Reading it
+  // first kept the tap waiting about 4 s on a full phone, with nothing on
+  // screen.
   final List<AssetEntity>? picked = await showAppSheet<List<AssetEntity>>(
     context,
     scrollControlled: true,
-    builder: (_) => _Picker(album: name, items: library),
+    builder: (_) => _Picker(album: name),
   );
   if (picked == null || picked.isEmpty || !context.mounted) return false;
   final bool ok = await ref
@@ -77,20 +77,64 @@ Future<bool> addPhotosTo(
   return ok;
 }
 
-class _Picker extends StatefulWidget {
-  const _Picker({required this.album, required this.items});
+class _Picker extends ConsumerStatefulWidget {
+  const _Picker({required this.album});
   final String album;
-  final List<AssetEntity> items;
 
   @override
-  State<_Picker> createState() => _PickerState();
+  ConsumerState<_Picker> createState() => _PickerState();
 }
 
-class _PickerState extends State<_Picker> {
+class _PickerState extends ConsumerState<_Picker> {
   final Set<String> _ids = <String>{};
+
+  static const SliverGridDelegate _gridDelegate =
+      SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 4,
+        mainAxisSpacing: 2,
+        crossAxisSpacing: 2,
+      );
+
+  /// Tiles the size of real ones, while the library loads.
+  Widget _loading() => Skeletonizer(
+    child: GridView.builder(
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: _gridDelegate,
+      itemCount: 40,
+      itemBuilder: (BuildContext context, _) =>
+          ColoredBox(color: Theme.of(context).colorScheme.surfaceContainerHigh),
+    ),
+  );
+
+  Widget _grid(ScrollController scroll, List<AssetEntity> items) =>
+      items.isEmpty
+      ? const Center(child: Text('There are no photos to add yet.'))
+      : GridView.builder(
+          controller: scroll,
+          gridDelegate: _gridDelegate,
+          itemCount: items.length,
+          itemBuilder: (BuildContext context, int i) {
+            final AssetEntity e = items[i];
+            final bool on = _ids.contains(e.id);
+            return GestureDetector(
+              onTap: () =>
+                  setState(() => on ? _ids.remove(e.id) : _ids.add(e.id)),
+              child: MediaTile(
+                asset: e,
+                heroTag: 'picker-${e.id}',
+                selecting: true,
+                selected: on,
+              ),
+            );
+          },
+        );
 
   @override
   Widget build(BuildContext context) {
+    final AsyncValue<List<AssetEntity>> library = ref.watch(
+      libraryProvider(MediaKind.all),
+    );
+    final List<AssetEntity> items = library.value ?? const <AssetEntity>[];
     return DraggableSheet(
       initialSize: 0.85,
       maxSize: 0.95,
@@ -110,33 +154,15 @@ class _PickerState extends State<_Picker> {
             ),
           ),
           Expanded(
-            child: widget.items.isEmpty
-                ? const Center(child: Text('There are no photos to add yet.'))
-                : GridView.builder(
-                    controller: scroll,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 4,
-                          mainAxisSpacing: 2,
-                          crossAxisSpacing: 2,
-                        ),
-                    itemCount: widget.items.length,
-                    itemBuilder: (BuildContext context, int i) {
-                      final AssetEntity e = widget.items[i];
-                      final bool on = _ids.contains(e.id);
-                      return GestureDetector(
-                        onTap: () => setState(
-                          () => on ? _ids.remove(e.id) : _ids.add(e.id),
-                        ),
-                        child: MediaTile(
-                          asset: e,
-                          heroTag: 'picker-${e.id}',
-                          selecting: true,
-                          selected: on,
-                        ),
-                      );
-                    },
-                  ),
+            child: library.when(
+              skipLoadingOnRefresh: true,
+              skipLoadingOnReload: true,
+              loading: _loading,
+              error: (_, _) => const Center(
+                child: Text('Couldn\'t read your photos and videos.'),
+              ),
+              data: (List<AssetEntity> items) => _grid(scroll, items),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
@@ -144,7 +170,7 @@ class _PickerState extends State<_Picker> {
               onPressed: _ids.isEmpty
                   ? null
                   : () => Navigator.of(context).pop(
-                      widget.items
+                      items
                           .where((AssetEntity e) => _ids.contains(e.id))
                           .toList(),
                     ),
