@@ -15,9 +15,11 @@ import '../widgets/dialogs.dart';
 import '../widgets/inset_group.dart';
 import '../widgets/toast.dart';
 import '../../features/albums/data/album_prefs.dart';
+import '../../features/albums/data/galleries.dart';
 import 'empty_albums.dart';
 import 'media_providers.dart';
 import 'media_repository.dart';
+import 'read_mode.dart';
 
 /// Puts [items] into an existing or new album. Move is the default because it
 /// uses no extra space; Copy makes a second file.
@@ -190,7 +192,18 @@ class _AddToAlbumSheetState extends ConsumerState<_AddToAlbumSheet> {
 
   /// The album list as lines: pinned albums under their heading in pin
   /// order, then empty albums and the rest in the Albums tab's order.
-  List<_Line> _lines(List<Album> albums, List<String> empty, AlbumPrefs prefs) {
+  /// Chapters on a comics shelf are left out: a shelf holds hundreds, and
+  /// no photo belongs in one.
+  List<_Line> _lines(
+    List<Album> all,
+    List<String> empty,
+    AlbumPrefs prefs,
+    List<String> shelves,
+  ) {
+    final List<Album> albums = <Album>[
+      for (final Album a in all)
+        if (shelfOf(shelves, albumKey(a)) == null) a,
+    ];
     final List<Album> pinned = <Album>[
       for (final String id in prefs.pinned)
         ...albums.where((Album a) => a.id == id),
@@ -297,9 +310,18 @@ class _AddToAlbumSheetState extends ConsumerState<_AddToAlbumSheet> {
     final List<Album>? albums = ref.watch(albumsProvider).value;
     final List<String>? empty = ref.watch(emptyAlbumsProvider).value;
     final AlbumPrefs? prefs = ref.watch(albumPrefsProvider).value;
-    final List<_Line> lines = albums == null || empty == null || prefs == null
+    // Until the galleries load the shelves are unknown, and every chapter
+    // would show for a moment.
+    final bool shelvesKnown = ref.watch(galleriesProvider).hasValue;
+    final List<_Line> lines =
+        albums == null || empty == null || prefs == null || !shelvesKnown
         ? _loading
-        : _lines(albums, pendingEmptyAlbums(empty, albums), prefs);
+        : _lines(
+            albums,
+            pendingEmptyAlbums(empty, albums),
+            prefs,
+            ref.watch(shelvesProvider),
+          );
     final List<Widget> top = <Widget>[
       SheetTitle('Add to album', subtitle: Fmt.count(widget.count, 'item')),
       Padding(

@@ -8,6 +8,7 @@ import 'package:fotos/core/media/media_providers.dart';
 import 'package:fotos/core/media/media_repository.dart';
 import 'package:fotos/core/widgets/inset_group.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
+import 'package:fotos/features/albums/data/galleries.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -145,5 +146,69 @@ void main() {
     expect(find.text('Pinned'), findsNothing);
     expect(find.text('Albums'), findsNothing);
     expect(find.text('Zoo'), findsOneWidget);
+  });
+
+  testWidgets('chapters on a comics shelf are not offered as albums', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Album folder(String id, String rel) => Album(
+      id: id,
+      name: rel.split('/').last,
+      count: 3,
+      path: AssetPathEntity(id: id, name: rel.split('/').last),
+      cover: AssetEntity(
+        id: 'c$id',
+        typeInt: 1,
+        width: 1,
+        height: 1,
+        relativePath: '$rel/',
+      ),
+    );
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        mediaRepositoryProvider.overrideWithValue(
+          FakeMediaRepository()
+            ..albumList = <Album>[
+              folder('1', 'comics/album/Haikyuu/Ch 001'),
+              folder('2', 'comics/album/Haikyuu/Ch 002'),
+              folder('3', 'DCIM/Camera'),
+            ],
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    // Following a folder reads the albums and saves, so it needs real
+    // time.
+    await tester.runAsync(() async {
+      await container.read(galleriesProvider.future);
+      await container
+          .read(galleriesProvider.notifier)
+          .follow('comics', 'comics/album');
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: Consumer(
+            builder: (BuildContext context, WidgetRef ref, _) => TextButton(
+              onPressed: () => addToAlbum(context, ref, <AssetEntity>[]),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Ch 001'), findsNothing);
+    expect(find.text('Ch 002'), findsNothing);
   });
 }
