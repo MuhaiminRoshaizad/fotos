@@ -8,9 +8,11 @@ import 'package:photo_manager_image_provider/photo_manager_image_provider.dart';
 import '../../../core/format/formatters.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
+import '../../../core/media/read_mode.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/inset_group.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
+import '../../albums/data/galleries.dart';
 import '../domain/widget_config.dart';
 
 /// The screen Android opens when a fotos photo widget is placed, and again
@@ -41,7 +43,25 @@ class _WidgetSetupScreenState extends ConsumerState<WidgetSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final AsyncValue<List<Album>> albums = ref.watch(albumsProvider);
+    final List<Album>? all = ref.watch(albumsProvider).value;
+    // Until the galleries load the shelves are unknown, and every chapter
+    // would show for a moment.
+    final AsyncValue<List<Gallery>> galleries = ref.watch(galleriesProvider);
+    final List<String> shelves = ref.watch(shelvesProvider);
+    final Set<String> picked = _c.source == WidgetSource.albums
+        ? _c.albums
+        : _c.leaveOut;
+    // Chapters on a comics shelf are left out, as in the Albums tab: a
+    // shelf holds hundreds. One picked before stays, so it can be unticked.
+    final List<Album>? albums =
+        all == null || !(galleries.hasValue || galleries.hasError)
+        ? null
+        : <Album>[
+            for (final Album a in all)
+              if (shelfOf(shelves, albumKey(a)) == null ||
+                  picked.contains(a.id))
+                a,
+          ];
     return LargeTitleScaffold(
       title: 'Photo widget',
       subtitle: 'Resize it on the home screen to change its size.',
@@ -95,7 +115,7 @@ class _WidgetSetupScreenState extends ConsumerState<WidgetSetupScreen> {
           _AlbumPicker(
             albums: albums,
             choosing: _c.source == WidgetSource.albums,
-            picked: _c.source == WidgetSource.albums ? _c.albums : _c.leaveOut,
+            picked: picked,
             onChanged: (Set<String> ids) => _set(
               _c.source == WidgetSource.albums
                   ? _c.copyWith(albums: ids)
@@ -272,7 +292,8 @@ class _AlbumPicker extends StatelessWidget {
     required this.onChanged,
   });
 
-  final AsyncValue<List<Album>> albums;
+  /// Null while loading.
+  final List<Album>? albums;
   final bool choosing;
   final Set<String> picked;
   final ValueChanged<Set<String>> onChanged;
@@ -280,7 +301,7 @@ class _AlbumPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme cs = Theme.of(context).colorScheme;
-    final List<Album> list = albums.value ?? const <Album>[];
+    final List<Album> list = albums ?? const <Album>[];
     return InsetGroup(
       header: choosing ? 'Albums to show' : 'Leave out',
       footer: choosing
@@ -288,7 +309,7 @@ class _AlbumPicker extends StatelessWidget {
           : 'These albums never appear, even with Everything or Favourites.',
       dividerIndent: 64,
       children: <Widget>[
-        if (albums.isLoading && list.isEmpty)
+        if (albums == null)
           const SizedBox(height: 56)
         else if (list.isEmpty)
           const GroupRow(title: 'No albums with photos yet', chevron: false)

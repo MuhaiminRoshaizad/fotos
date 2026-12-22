@@ -4,9 +4,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fotos/core/media/media_providers.dart';
 import 'package:fotos/core/media/media_repository.dart';
+import 'package:fotos/features/albums/data/galleries.dart';
 import 'package:fotos/features/home_widget/domain/widget_config.dart';
 import 'package:fotos/features/home_widget/presentation/widget_setup_screen.dart';
 import 'package:photo_manager/photo_manager.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import '../../support/fake_media_repository.dart';
 
 Album _album(String id, String name, int count) => Album(
   id: id,
@@ -144,5 +149,67 @@ void main() {
     expect(done.single.every, 3600);
     // A saved widget keeps what it had; no defaults are added.
     expect(done.single.leaveOut, isEmpty);
+  });
+
+  testWidgets('chapters on a comics shelf are not offered as albums', (
+    WidgetTester tester,
+  ) async {
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    tester.view.physicalSize = const Size(400, 2600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Album folder(String id, String rel) => Album(
+      id: id,
+      name: rel.split('/').last,
+      count: 3,
+      path: AssetPathEntity(id: id, name: rel.split('/').last),
+      cover: AssetEntity(
+        id: 'c$id',
+        typeInt: 1,
+        width: 1,
+        height: 1,
+        relativePath: '$rel/',
+      ),
+    );
+    final ProviderContainer container = ProviderContainer(
+      overrides: [
+        mediaRepositoryProvider.overrideWithValue(
+          FakeMediaRepository()
+            ..albumList = <Album>[
+              folder('1', 'comics/album/Haikyuu/Ch 001'),
+              folder('2', 'comics/album/Haikyuu/Ch 002'),
+              folder('3', 'DCIM/Camera'),
+            ],
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    // Following a folder reads the albums and saves, so it needs real
+    // time.
+    await tester.runAsync(() async {
+      await container.read(galleriesProvider.future);
+      await container
+          .read(galleriesProvider.notifier)
+          .follow('comics', 'comics/album');
+    });
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: MaterialApp(
+          home: WidgetSetupScreen(
+            initial: null,
+            onDone: (_) {},
+            onCancel: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Camera'), findsOneWidget);
+    expect(find.text('Ch 001'), findsNothing);
+    expect(find.text('Ch 002'), findsNothing);
   });
 }
