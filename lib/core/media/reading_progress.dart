@@ -189,6 +189,23 @@ class ReadingProgressNotifier
     });
   }
 
+  /// Puts back progress as it was in [before], taken with [progressOf]:
+  /// each folder's own, and none for a folder that had none. For Undo.
+  Future<void> restore(Map<String, ChapterProgress?> before) async {
+    await _loaded();
+    final Map<String, ChapterProgress> next = <String, ChapterProgress>{
+      ..._now,
+    };
+    before.forEach((String folder, ChapterProgress? was) {
+      if (was == null) {
+        next.remove(folder);
+      } else {
+        next[folder] = was;
+      }
+    });
+    await _save(next);
+  }
+
   /// Keeps progress on folders renamed or moved ([moves], old readingKey
   /// to new), and on the folders inside them.
   Future<void> follow(Map<String, String> moves) async {
@@ -200,6 +217,13 @@ class ReadingProgressNotifier
     if (!mapEquals(next, _now)) await _save(next);
   }
 }
+
+/// [folders]' progress in [all] as it stands, null where there is none, to
+/// hand to [ReadingProgressNotifier.restore] for Undo.
+Map<String, ChapterProgress?> progressOf(
+  Map<String, ChapterProgress> all,
+  Iterable<String> folders,
+) => <String, ChapterProgress?>{for (final String f in folders) f: all[f]};
 
 /// Keeps [page] (from 0) of [total] as the place reached in [folder], when
 /// the folder is read as a comic: on a shelf in [shelves], or in Pages or

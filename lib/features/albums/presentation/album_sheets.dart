@@ -103,18 +103,38 @@ Future<String?> chapterFolder(WidgetRef ref, Album album) async {
       : null;
 }
 
-/// Marks [folder], named [name], read, or unread when it is read. Returns
-/// what the toast says.
-Future<String> toggleRead(WidgetRef ref, String folder, String name) async {
+/// Marks [folder], named [name], read, or unread when it is read, and says
+/// so with an Undo. The toast goes on the overlay taken before any wait:
+/// on a series page the tile moves to the other tab, and its [context]
+/// goes with it.
+Future<void> toggleRead(
+  BuildContext context,
+  WidgetRef ref,
+  String folder,
+  String name,
+) async {
+  final OverlayState overlay = Overlay.of(context, rootOverlay: true);
   final ReadingProgressNotifier progress = ref.read(
     readingProgressProvider.notifier,
   );
-  final bool read =
-      (await ref.read(readingProgressProvider.future))[folder]?.read ?? false;
+  void say(String message, Map<String, ChapterProgress?> before) => showToast(
+    context,
+    message,
+    actionLabel: 'Undo',
+    onAction: () => progress.restore(before),
+    overlay: overlay,
+  );
+  final Map<String, ChapterProgress> all = await ref.read(
+    readingProgressProvider.future,
+  );
+  final bool read = all[folder]?.read ?? false;
+  final Map<String, ChapterProgress?> before = progressOf(all, <String>[
+    folder,
+  ]);
   read
       ? await progress.markUnread(<String>[folder])
       : await progress.markRead(<String>[folder]);
-  return 'Marked $name as ${read ? 'unread' : 'read'}';
+  say('Marked $name as ${read ? 'unread' : 'read'}', before);
 }
 
 bool albumIsPinned(WidgetRef ref, Album album) =>
@@ -204,8 +224,7 @@ Future<Album?> runAlbumOption(
     case AlbumOption.read:
       final String? folder = await chapterFolder(ref, album);
       if (folder == null) return null;
-      final String told = await toggleRead(ref, folder, album.name);
-      if (context.mounted) showToast(context, told);
+      if (context.mounted) await toggleRead(context, ref, folder, album.name);
   }
   return null;
 }

@@ -242,7 +242,7 @@ Future<void> showEntryActions(
         ).toString(),
       );
     case 'read':
-      say(await toggleRead(ref, key!, entry.name));
+      await toggleRead(context, ref, key!, entry.name);
     case 'viewContents':
       context.push(
         Uri(

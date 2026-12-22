@@ -90,7 +90,8 @@ void main() {
       isTrue,
     );
     expect(find.text('Marked Ch 001 as read'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 4));
+    // With its Undo the toast stays 5 s, over the More button.
+    await tester.pumpAndSettle(const Duration(seconds: 6));
 
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
