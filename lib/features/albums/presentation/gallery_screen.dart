@@ -15,6 +15,7 @@ import 'continue_reading.dart';
 import 'album_selection.dart';
 import 'album_tiles.dart';
 import 'gallery_sheets.dart';
+import 'series_chapters.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 
 /// A gallery's albums, in the gallery's own order. A gallery following a
@@ -139,6 +140,13 @@ class GalleryScreen extends ConsumerWidget {
                       'Its folder is empty or gone. Chapters extracted '
                       'into it show up here.',
                 ),
+              );
+            }
+            if (series != null) {
+              return SeriesChapters(
+                header: header,
+                series: shown!,
+                chapters: albums,
               );
             }
             final List<Widget> tiles = <Widget>[

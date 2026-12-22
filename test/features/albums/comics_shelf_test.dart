@@ -272,10 +272,12 @@ void main() {
     expect(reading(), '004.jpg');
     await closeReader();
 
-    // A finished one starts again at page 1.
+    // A finished one moves to Read, and starts again at page 1.
     await c.read(readingProgressProvider.notifier).markRead(<String>[
       'comics/album/Berserk/Ch 001',
     ]);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ch 001'));
     await tester.pumpAndSettle();
