@@ -137,6 +137,38 @@ Future<void> toggleRead(
   say('Marked $name as ${read ? 'unread' : 'read'}', before);
 }
 
+/// Marks [folder], named [name], and the unread chapters [earlier] before
+/// it as read, and says so with an Undo, as [toggleRead] does.
+Future<void> markReadUpTo(
+  BuildContext context,
+  WidgetRef ref,
+  String folder,
+  String name,
+  List<String> earlier,
+) async {
+  final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+  final ReadingProgressNotifier progress = ref.read(
+    readingProgressProvider.notifier,
+  );
+  void say(String message, Map<String, ChapterProgress?> before) => showToast(
+    context,
+    message,
+    actionLabel: 'Undo',
+    onAction: () => progress.restore(before),
+    overlay: overlay,
+  );
+  final List<String> folders = <String>[...earlier, folder];
+  final Map<String, ChapterProgress?> before = progressOf(
+    await ref.read(readingProgressProvider.future),
+    folders,
+  );
+  await progress.markRead(folders);
+  say(
+    'Marked ${Fmt.count(folders.length, 'chapter')} as read, up to $name',
+    before,
+  );
+}
+
 bool albumIsPinned(WidgetRef ref, Album album) =>
     (ref.read(albumPrefsProvider).value ?? const AlbumPrefs()).pinned.contains(
       album.id,

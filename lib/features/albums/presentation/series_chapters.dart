@@ -97,6 +97,9 @@ class _SeriesChaptersState extends ConsumerState<SeriesChapters> {
     );
     final bool onUnread = _shown == ChapterTab.unread;
     final List<Album> shown = onUnread ? split.unread : split.read;
+    final List<String> unreadKeys = <String>[
+      for (final Album a in split.unread) '$series/${a.name}',
+    ];
     final int columns = albumColumns(context);
     final String name = series.split('/').last;
     return EntranceScope(
@@ -157,6 +160,9 @@ class _SeriesChaptersState extends ConsumerState<SeriesChapters> {
                             album: a,
                             onSelect: () =>
                                 startAlbumSelection(ref, first: a.id),
+                            earlier: onUnread
+                                ? unreadKeys.sublist(0, i)
+                                : const <String>[],
                           ),
                         ),
                     ],

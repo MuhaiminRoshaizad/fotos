@@ -110,6 +110,7 @@ class _PinBadge extends StatelessWidget {
 /// The hold menu's Select, which starts selecting with that tile.
 const Object _select = 'select';
 const Object _showPages = 'pages';
+const Object _readEarlier = 'readEarlier';
 
 /// Whose selection the Albums tab's tiles join.
 const String albumsSelectionOwner = 'albums';
@@ -226,9 +227,18 @@ Rect _square(BuildContext context) {
 }
 
 class AlbumTile extends ConsumerWidget {
-  const AlbumTile({super.key, required this.album, required this.onSelect});
+  const AlbumTile({
+    super.key,
+    required this.album,
+    required this.onSelect,
+    this.earlier = const <String>[],
+  });
 
   final Album album;
+
+  /// On a series page, the unread chapters before this one (readingKeys),
+  /// which Mark this and earlier as read marks along with it.
+  final List<String> earlier;
 
   /// Starts selecting with this album ticked. The page passes it, since the
   /// selection bar outlives a tile that scrolls away or rebuilds.
@@ -291,19 +301,30 @@ class AlbumTile extends ConsumerWidget {
             album,
             chapter: readAsComic(modes, folder, shelves: shelves),
             shelved: shelved,
-          ))
+          )) ...<LiftAction<Object>>[
             LiftAction<Object>(
               o,
               o.labelFor(pinned: pinned, inGallery: inGallery, read: read),
               o.iconFor(pinned: pinned, inGallery: inGallery, read: read),
               destructive: o == AlbumOption.delete,
             ),
+            if (o == AlbumOption.read && !read && earlier.isNotEmpty)
+              const LiftAction<Object>(
+                _readEarlier,
+                'Mark this and earlier as read',
+                CupertinoIcons.checkmark_alt_circle,
+              ),
+          ],
         ],
       );
       if (choice == null || !context.mounted) return;
       if (choice == _select) return onSelect();
       if (choice == _showPages) {
         context.push('/albums/folder/${album.id}');
+        return;
+      }
+      if (choice == _readEarlier) {
+        await markReadUpTo(context, ref, folder!, album.name, earlier);
         return;
       }
       await runAlbumOption(context, ref, album, choice as AlbumOption);
