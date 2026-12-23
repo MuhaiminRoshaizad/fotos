@@ -212,6 +212,22 @@ void main() {
     expect(c.read(selectionProvider).ids, <String>{'1', '2', '3'});
   });
 
+  testWidgets('Back while selecting chapters ends selecting and stays on '
+      'the page', (WidgetTester tester) async {
+    final ProviderContainer c = await openSeries(tester);
+    await tester.longPress(find.text('Ch 001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select').last);
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.text('Done'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(c.read(selectionProvider).active, isFalse);
+    expect(tiles(tester), <String>['Ch 001', 'Ch 002', 'Ch 003']);
+  });
+
   testWidgets('a chapter finished in the reader moves to Read, and the '
       'counts roll once the page shows again', (WidgetTester tester) async {
     final ProviderContainer c = await openSeries(tester);
