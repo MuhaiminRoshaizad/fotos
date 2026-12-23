@@ -137,6 +137,8 @@ class _TakeoutImportScreenState extends ConsumerState<TakeoutImportScreen> {
           'What is already imported stays. Starting again later carries on '
           'from where it stopped.',
       confirmLabel: 'Stop',
+      // Nothing is lost: it resumes.
+      destructive: false,
     );
     if (ok) await ref.read(takeoutRepositoryProvider).cancel();
   }

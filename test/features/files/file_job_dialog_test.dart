@@ -169,13 +169,13 @@ void main() {
     expect(find.text('Stop moving?'), findsOneWidget);
     expect(calls, isNot(contains('fileJobCancel')));
 
-    await tester.tap(find.text('Keep Moving'));
+    await tester.tap(find.text('Keep moving'));
     await tester.pumpAndSettle();
     expect(find.text('Moving 3 folders'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stop Moving'));
+    await tester.tap(find.text('Stop moving'));
     // The bar runs without an end while stopping, so it never settles.
     await tester.pump(const Duration(milliseconds: 400));
     expect(calls, contains('fileJobCancel'));

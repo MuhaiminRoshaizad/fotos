@@ -232,7 +232,7 @@ class _FileJobDialogState extends ConsumerState<FileJobDialog> {
         CupertinoDialogAction(
           isDefaultAction: true,
           onPressed: () => setState(() => _asking = false),
-          child: Text('Keep $verb'),
+          child: Text('Keep ${verb.toLowerCase()}'),
         ),
         CupertinoDialogAction(
           isDestructiveAction: true,
@@ -240,7 +240,7 @@ class _FileJobDialogState extends ConsumerState<FileJobDialog> {
             setState(() => _stopping = true);
             unawaited(ref.read(fileJobProvider.notifier).cancel());
           },
-          child: Text('Stop $verb'),
+          child: Text('Stop ${verb.toLowerCase()}'),
         ),
       ],
     );

@@ -140,14 +140,14 @@ void main() {
       find.text('The edit will be lost. Trip.mp4 stays as it is.'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Keep Saving'));
+    await tester.tap(find.text('Keep saving'));
     await tester.pumpAndSettle();
     expect(calls, isNot(contains('cutCancel')));
     expect(find.text('Saving video'), findsOneWidget);
 
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stop Saving'));
+    await tester.tap(find.text('Stop saving'));
     await tester.pump();
     expect(calls, contains('cutCancel'));
     await event('cutDone', <String, Object>{

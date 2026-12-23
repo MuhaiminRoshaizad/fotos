@@ -344,7 +344,7 @@ class _VideoEditorScreenState extends ConsumerState<VideoEditorScreen> {
           'Recently deleted, where it can be restored for 30 days.',
       choices: const <SheetChoice<bool>>[
         SheetChoice<bool>(false, 'Save as new video'),
-        SheetChoice<bool>(true, 'Replace original'),
+        SheetChoice<bool>(true, 'Replace original', destructive: true),
       ],
     );
     if (replace == null || !mounted) return;

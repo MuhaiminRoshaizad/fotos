@@ -226,12 +226,12 @@ class _SavingDialogState extends ConsumerState<SavingDialog> {
       CupertinoDialogAction(
         isDefaultAction: true,
         onPressed: () => setState(() => _asking = false),
-        child: const Text('Keep Saving'),
+        child: const Text('Keep saving'),
       ),
       CupertinoDialogAction(
         isDestructiveAction: true,
         onPressed: job.cancel,
-        child: const Text('Stop Saving'),
+        child: const Text('Stop saving'),
       ),
     ],
   );

@@ -116,16 +116,16 @@ void main() {
     expect(find.text('Stop saving?'), findsOneWidget);
     expect(calls, isNot(contains('cutCancel')));
 
-    // Keep Saving leaves it running, on the progress.
-    await tester.tap(find.text('Keep Saving'));
+    // Keep saving leaves it running, on the progress.
+    await tester.tap(find.text('Keep saving'));
     await tester.pumpAndSettle();
     expect(find.text('Saving video'), findsOneWidget);
     expect(calls, isNot(contains('cutCancel')));
 
-    // Asked again, Stop Saving stops it.
+    // Asked again, Stop saving stops it.
     await event('askStopSave');
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Stop Saving'));
+    await tester.tap(find.text('Stop saving'));
     await tester.pump();
     expect(calls, contains('cutCancel'));
     await event('cutDone', <String, Object>{
