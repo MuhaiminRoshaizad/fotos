@@ -10,6 +10,8 @@ import 'package:fotos/core/widgets/large_title_scaffold.dart';
 import 'package:fotos/features/files/presentation/files_providers.dart';
 import 'package:fotos/features/files/presentation/zip_screen.dart';
 
+import '../../support/hold_and_drag.dart';
+
 const String _zip = '/root/Download/Moonlit Harbor Vol. 03.cbz';
 
 ZipEntry _page(String name) => ZipEntry(name: name, size: 1000, isImage: true);
@@ -93,6 +95,20 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.text('2.jpg · 2 of 3'), findsNothing);
+  });
+
+  testWidgets('holding a page while selecting and dragging selects every '
+      'page passed', (WidgetTester tester) async {
+    final ProviderContainer c = await open(tester);
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    await holdAndDrag(
+      tester,
+      find.bySemanticsLabel('Page 1.jpg'),
+      find.bySemanticsLabel('Page 10.jpg'),
+    );
+    expect(c.read(selectionProvider).ids, <String>{'1.jpg', '2.jpg', '10.jpg'});
   });
 
   testWidgets('selected pages are deleted through the shared select bar, '

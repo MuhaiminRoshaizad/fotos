@@ -13,6 +13,7 @@ import '../../../core/media/read_mode.dart';
 import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/selection/selection.dart';
+import '../../../core/selection/sweep_select.dart';
 import '../../../core/widgets/lift_menu.dart';
 import '../../../core/widgets/reading_marks.dart';
 import '../../../core/widgets/select_check.dart';
@@ -115,13 +116,6 @@ const Object _readEarlier = 'readEarlier';
 /// Whose selection the Albums tab's tiles join.
 const String albumsSelectionOwner = 'albums';
 
-/// Marks a tile in the hit-test path, so a drag across tiles can tell which
-/// album or gallery it is over.
-class AlbumTag {
-  const AlbumTag(this.id);
-  final String id;
-}
-
 /// A square picture with a name and a count under it, as every album and
 /// gallery tile is laid out. While the Albums tab is selecting, [selected]
 /// is set: the picture shrinks a little and a check shows when selected.
@@ -216,7 +210,7 @@ class _Tile extends StatelessWidget {
         ),
       ),
     );
-    return id == null ? tile : MetaData(metaData: AlbumTag(id!), child: tile);
+    return id == null ? tile : SweepTarget(id: id!, child: tile);
   }
 }
 

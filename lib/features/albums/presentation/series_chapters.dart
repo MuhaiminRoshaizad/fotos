@@ -3,6 +3,8 @@ import 'package:flutter/cupertino.dart'
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/selection/sweep_select.dart';
+import '../../../core/selection/selection.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/media/reading_progress.dart';
 import '../../../core/theme/app_tokens.dart';
@@ -103,75 +105,81 @@ class _SeriesChaptersState extends ConsumerState<SeriesChapters> {
     final int columns = albumColumns(context);
     final String name = series.split('/').last;
     return EntranceScope(
-      child: CustomScrollView(
-        slivers: <Widget>[
-          SliverToBoxAdapter(child: widget.header),
-          SliverToBoxAdapter(
-            child: _TabSwitch(
-              value: _picked,
-              unread: split.unread.length,
-              read: split.read.length,
-              onChanged: _pick,
+      child: SweepSelect(
+        active: ref.watch(selectionProvider).isActiveFor(albumsSelectionOwner),
+        order: <String>[for (final Album a in shown) a.id],
+        child: CustomScrollView(
+          slivers: <Widget>[
+            SliverToBoxAdapter(child: widget.header),
+            SliverToBoxAdapter(
+              child: _TabSwitch(
+                value: _picked,
+                unread: split.unread.length,
+                read: split.read.length,
+                onChanged: _pick,
+              ),
             ),
-          ),
-          SliverAnimatedOpacity(
-            opacity: _fading ? 0 : 1,
-            duration: _fading ? AppMotion.short : AppMotion.medium,
-            curve: _fading ? Curves.easeIn : Curves.easeOut,
-            sliver: SliverMainAxisGroup(
-              slivers: <Widget>[
-                if (onUnread)
-                  SliverToBoxAdapter(
-                    child: SeriesContinue(
-                      series: series,
-                      chapters: widget.chapters,
+            SliverAnimatedOpacity(
+              opacity: _fading ? 0 : 1,
+              duration: _fading ? AppMotion.short : AppMotion.medium,
+              curve: _fading ? Curves.easeIn : Curves.easeOut,
+              sliver: SliverMainAxisGroup(
+                slivers: <Widget>[
+                  if (onUnread)
+                    SliverToBoxAdapter(
+                      child: SeriesContinue(
+                        series: series,
+                        chapters: widget.chapters,
+                      ),
                     ),
+                  if (!onUnread && shown.isNotEmpty)
+                    const SliverToBoxAdapter(child: _ReadCaption()),
+                  const SliverToBoxAdapter(
+                    child: SizedBox(height: AppSpacing.sm),
                   ),
-                if (!onUnread && shown.isNotEmpty)
-                  const SliverToBoxAdapter(child: _ReadCaption()),
-                const SliverToBoxAdapter(
-                  child: SizedBox(height: AppSpacing.sm),
-                ),
-                if (shown.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: onUnread
-                        ? EmptyState(
-                            icon: CupertinoIcons.checkmark_alt_circle,
-                            title: 'You\'re up to date',
-                            message:
-                                'New chapters extracted into $name show up '
-                                'here.',
-                          )
-                        : const EmptyState(
-                            icon: CupertinoIcons.book,
-                            title: 'Nothing read yet',
-                            message: 'Chapters you finish move here.',
+                  if (shown.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: onUnread
+                          ? EmptyState(
+                              icon: CupertinoIcons.checkmark_alt_circle,
+                              title: 'You\'re up to date',
+                              message:
+                                  'New chapters extracted into $name show up '
+                                  'here.',
+                            )
+                          : const EmptyState(
+                              icon: CupertinoIcons.book,
+                              title: 'Nothing read yet',
+                              message: 'Chapters you finish move here.',
+                            ),
+                    )
+                  else
+                    AlbumGrid(
+                      tiles: <Widget>[
+                        for (final (int i, Album a) in shown.indexed)
+                          SlideUpIn(
+                            index: i ~/ columns,
+                            child: AlbumTile(
+                              key: ValueKey<String>(a.id),
+                              album: a,
+                              onSelect: () =>
+                                  startAlbumSelection(ref, first: a.id),
+                              earlier: onUnread
+                                  ? unreadKeys.sublist(0, i)
+                                  : const <String>[],
+                            ),
                           ),
-                  )
-                else
-                  AlbumGrid(
-                    tiles: <Widget>[
-                      for (final (int i, Album a) in shown.indexed)
-                        SlideUpIn(
-                          index: i ~/ columns,
-                          child: AlbumTile(
-                            key: ValueKey<String>(a.id),
-                            album: a,
-                            onSelect: () =>
-                                startAlbumSelection(ref, first: a.id),
-                            earlier: onUnread
-                                ? unreadKeys.sublist(0, i)
-                                : const <String>[],
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
+                      ],
+                    ),
+                ],
+              ),
             ),
-          ),
-          SliverToBoxAdapter(child: SizedBox(height: bottomClearance(context))),
-        ],
+            SliverToBoxAdapter(
+              child: SizedBox(height: bottomClearance(context)),
+            ),
+          ],
+        ),
       ),
     );
   }

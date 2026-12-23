@@ -10,6 +10,7 @@ import '../../../core/format/formatters.dart';
 import '../../../core/format/natural_sort.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../../core/selection/selection.dart';
+import '../../../core/selection/sweep_select.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/batch_progress.dart';
 import '../../../core/widgets/dialogs.dart';
@@ -141,9 +142,7 @@ class ZipScreen extends ConsumerWidget {
                     final int at = pictures.indexOf(pages[i]);
                     if (at >= 0) showZipPage(context, path, pictures, at);
                   },
-                  onLongPress: (int i) => selecting
-                      ? selection.toggle(pages[i].name)
-                      : startSelecting(pages[i].name),
+                  onLongPress: (int i) => startSelecting(pages[i].name),
                 ),
         ),
       ),
@@ -268,33 +267,40 @@ class _PageGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return EntranceScope(
-      child: CustomScrollView(
-        slivers: <Widget>[
-          SliverToBoxAdapter(child: header),
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              AppSpacing.lg,
-              AppSpacing.sm,
-              AppSpacing.lg,
-              bottomClearance(context),
-            ),
-            sliver: SliverGrid.builder(
-              gridDelegate: _pageGrid,
-              itemCount: pages.length,
-              itemBuilder: (BuildContext context, int i) => SlideUpIn(
-                index: i ~/ 3,
-                child: _PageTile(
-                  key: ValueKey<String>(pages[i].name),
-                  path: path,
-                  entry: pages[i],
-                  selected: selected?.contains(pages[i].name),
-                  onTap: () => onTap(i),
-                  onLongPress: () => onLongPress(i),
+      child: SweepSelect(
+        active: selected != null,
+        order: <String>[for (final ZipEntry e in pages) e.name],
+        child: CustomScrollView(
+          slivers: <Widget>[
+            SliverToBoxAdapter(child: header),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.sm,
+                AppSpacing.lg,
+                bottomClearance(context),
+              ),
+              sliver: SliverGrid.builder(
+                gridDelegate: _pageGrid,
+                itemCount: pages.length,
+                itemBuilder: (BuildContext context, int i) => SlideUpIn(
+                  index: i ~/ 3,
+                  child: SweepTarget(
+                    key: ValueKey<String>(pages[i].name),
+                    id: pages[i].name,
+                    child: _PageTile(
+                      path: path,
+                      entry: pages[i],
+                      selected: selected?.contains(pages[i].name),
+                      onTap: () => onTap(i),
+                      onLongPress: () => onLongPress(i),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -302,7 +308,6 @@ class _PageGrid extends StatelessWidget {
 
 class _PageTile extends StatelessWidget {
   const _PageTile({
-    super.key,
     required this.path,
     required this.entry,
     required this.selected,
@@ -332,7 +337,8 @@ class _PageTile extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        onLongPress: onLongPress,
+        // While selecting, a hold starts a drag across pages instead.
+        onLongPress: selecting ? null : onLongPress,
         child: Stack(
           fit: StackFit.expand,
           children: <Widget>[

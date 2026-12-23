@@ -1,19 +1,16 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
-import 'package:flutter/gestures.dart'
-    show HitTestEntry, HitTestResult, HitTestTarget;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderMetaData;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/format/natural_sort.dart';
-import '../../../core/haptics/app_haptics.dart';
 import '../../../core/media/add_to_album.dart';
 import '../../../core/media/empty_albums.dart';
 import '../../../core/media/media_access_gate.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/selection/selection.dart';
+import '../../../core/selection/sweep_select.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/bottom_bar_space.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -106,71 +103,6 @@ class _AlbumsBodyState extends ConsumerState<_AlbumsBody> {
     _query.dispose();
     _focus.dispose();
     super.dispose();
-  }
-
-  // ---- hold and drag across tiles while selecting -------------------------
-
-  /// The selectable tiles in the order they are laid out.
-  List<String> _order = const <String>[];
-  String? _anchor;
-  bool _sweepTo = true;
-  Set<String> _base = const <String>{};
-  int _swept = 0;
-
-  String? _idAt(Offset global) {
-    final HitTestResult result = HitTestResult();
-    WidgetsBinding.instance.hitTestInView(
-      result,
-      global,
-      View.of(context).viewId,
-    );
-    for (final HitTestEntry<HitTestTarget> e in result.path) {
-      final HitTestTarget t = e.target;
-      if (t is RenderMetaData && t.metaData is AlbumTag) {
-        return (t.metaData as AlbumTag).id;
-      }
-    }
-    return null;
-  }
-
-  void _sweepStart(LongPressStartDetails d) {
-    final String? id = _idAt(d.globalPosition);
-    if (id == null) return;
-    _anchor = id;
-    _base = Set<String>.of(ref.read(selectionProvider).ids);
-    // Starting on a selected tile takes tiles out; otherwise puts them in.
-    _sweepTo = !_base.contains(id);
-    _swept = 0;
-    _sweepOver(id);
-  }
-
-  void _sweepMove(LongPressMoveUpdateDetails d) {
-    if (_anchor == null) return;
-    final String? id = _idAt(d.globalPosition);
-    if (id != null) _sweepOver(id);
-  }
-
-  /// Sets every tile between the one the sweep began on and [id], so a
-  /// quick drag can't skip the tiles it passed.
-  void _sweepOver(String id) {
-    final int a = _order.indexOf(_anchor!);
-    final int b = _order.indexOf(id);
-    if (a < 0 || b < 0) return;
-    final List<String> range = _order.sublist(
-      a < b ? a : b,
-      (a < b ? b : a) + 1,
-    );
-    if (range.length != _swept) {
-      _swept = range.length;
-      AppHaptics.tick();
-    }
-    ref
-        .read(selectionProvider.notifier)
-        .setIds(
-          _sweepTo
-              ? <String>{..._base, ...range}
-              : (Set<String>.of(_base)..removeAll(range)),
-        );
   }
 
   @override
@@ -274,7 +206,7 @@ class _AlbumsBodyState extends ConsumerState<_AlbumsBody> {
             restGalleries.isEmpty &&
             rest.isEmpty &&
             pending.isEmpty;
-        _order = <String>[
+        final List<String> order = <String>[
           for (final String id in prefs.pinned)
             if (galleries.any((Gallery g) => g.id == id && matches(g.name)) ||
                 list.any((Album a) => a.id == id && matches(a.name)))
@@ -393,14 +325,7 @@ class _AlbumsBodyState extends ConsumerState<_AlbumsBody> {
             SliverToBoxAdapter(child: SizedBox(height: bottom)),
           ],
         );
-        // Always present, so starting to select doesn't rebuild every tile
-        // under a new parent.
-        return GestureDetector(
-          onLongPressStart: selecting ? _sweepStart : null,
-          onLongPressMoveUpdate: selecting ? _sweepMove : null,
-          onLongPressEnd: selecting ? (_) => _anchor = null : null,
-          child: scroll,
-        );
+        return SweepSelect(active: selecting, order: order, child: scroll);
       },
     );
   }

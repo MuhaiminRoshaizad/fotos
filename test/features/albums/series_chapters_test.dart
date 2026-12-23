@@ -16,6 +16,9 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../../support/fake_media_repository.dart';
+import 'package:fotos/core/selection/selection.dart';
+
+import '../../support/hold_and_drag.dart';
 
 const String _series = 'comics/album/Haikyuu';
 
@@ -195,6 +198,18 @@ void main() {
     await tester.tap(find.text('Unread'));
     await tester.pumpAndSettle();
     expect(tiles(tester), <String>['Ch 003']);
+  });
+
+  testWidgets('holding a chapter while selecting and dragging selects every '
+      'chapter passed', (WidgetTester tester) async {
+    final ProviderContainer c = await openSeries(tester);
+    await tester.longPress(find.text('Ch 001'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select').last);
+    await tester.pumpAndSettle();
+
+    await holdAndDrag(tester, find.text('Ch 002'), find.text('Ch 003'));
+    expect(c.read(selectionProvider).ids, <String>{'1', '2', '3'});
   });
 
   testWidgets('a chapter finished in the reader moves to Read, and the '

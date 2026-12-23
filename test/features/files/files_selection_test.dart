@@ -11,6 +11,8 @@ import 'package:fotos/features/files/presentation/files_providers.dart';
 import 'package:fotos/features/files/presentation/files_screen.dart';
 import 'package:fotos/features/files/presentation/files_selection.dart';
 
+import '../../support/hold_and_drag.dart';
+
 FileEntry _entry(String name, {bool folder = false}) => FileEntry(
   path: '/root/$name',
   name: name,
@@ -128,6 +130,16 @@ void main() {
     await g.up();
     await tester.pumpAndSettle();
 
+    expect(picked(c), <String>{'/root/a.pdf', '/root/b.pdf', '/root/c.csv'});
+  });
+
+  testWidgets('holding a row while selecting and dragging sweeps the rows '
+      'it passes', (WidgetTester tester) async {
+    final ProviderContainer c = await open(tester);
+    await tester.tap(find.text('Select'));
+    await tester.pumpAndSettle();
+
+    await holdAndDrag(tester, find.text('a.pdf'), find.text('c.csv'));
     expect(picked(c), <String>{'/root/a.pdf', '/root/b.pdf', '/root/c.csv'});
   });
 

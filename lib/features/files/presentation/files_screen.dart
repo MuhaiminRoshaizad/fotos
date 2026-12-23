@@ -2,15 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart'
     show CupertinoIcons, CupertinoSliverRefreshControl;
-import 'package:flutter/gestures.dart'
-    show HitTestEntry, HitTestResult, HitTestTarget;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart'
-    show
-        RenderAbstractViewport,
-        RenderMetaData,
-        RenderSliverMultiBoxAdaptor,
-        SliverConstraints;
+    show RenderAbstractViewport, RenderSliverMultiBoxAdaptor, SliverConstraints;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:path/path.dart' as p;
@@ -20,6 +14,7 @@ import '../../../core/format/formatters.dart';
 import '../../../core/haptics/app_haptics.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../../core/selection/selection.dart';
+import '../../../core/selection/sweep_select.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/entrance.dart';
@@ -328,10 +323,9 @@ class _FolderBodyState extends ConsumerState<FolderBody> {
 
   String get _owner => filesSelectionOwner(widget.dir);
 
-  /// What a sweep is setting the rows it passes to: the opposite of the
-  /// row it started on.
-  bool? _sweepTo;
-  String? _sweepFrom;
+  /// Hold and drag across rows or tiles while selecting; the tick column
+  /// starts one too.
+  final GlobalKey<SweepSelectState> _sweep = GlobalKey<SweepSelectState>();
 
   /// The paths on screen, in order, for the sweep to fill between.
   List<String> _shown = const <String>[];
@@ -395,48 +389,6 @@ class _FolderBodyState extends ConsumerState<FolderBody> {
           filesSelectionActions(ref, widget.dir),
           initial: <String>{path},
         );
-  }
-
-  void _set(String path, bool on) {
-    final Set<String> ids = ref.read(selectionProvider).ids;
-    if (ids.contains(path) == on) return;
-    ref.read(selectionProvider.notifier).toggle(path);
-    AppHaptics.tick();
-  }
-
-  String? _pathAt(Offset global) {
-    final HitTestResult result = HitTestResult();
-    WidgetsBinding.instance.hitTestInView(
-      result,
-      global,
-      View.of(context).viewId,
-    );
-    for (final HitTestEntry<HitTestTarget> e in result.path) {
-      final HitTestTarget t = e.target;
-      if (t is RenderMetaData && t.metaData is _RowTag) {
-        return (t.metaData as _RowTag).path;
-      }
-    }
-    return null;
-  }
-
-  void _sweepStart(String path) {
-    _sweepFrom = path;
-    _sweepTo = !ref.read(selectionProvider).ids.contains(path);
-    _set(path, _sweepTo!);
-  }
-
-  /// Sets every row between the one the sweep began on and the one under
-  /// the finger, so a fast drag cannot skip the rows it jumped over.
-  void _sweepUpdate(Offset global) {
-    final String? path = _pathAt(global);
-    if (path == null || _sweepTo == null) return;
-    final int from = _shown.indexOf(_sweepFrom!);
-    final int to = _shown.indexOf(path);
-    if (from < 0 || to < 0) return;
-    for (int i = from < to ? from : to; i <= (from < to ? to : from); i++) {
-      _set(_shown[i], _sweepTo!);
-    }
   }
 
   @override
@@ -671,24 +623,29 @@ class _FolderBodyState extends ConsumerState<FolderBody> {
                       itemCount: shown.length,
                       itemBuilder: (BuildContext context, int i) {
                         final FileEntry e = shown[i];
-                        final Widget tile = FileTile(
+                        final Widget tile = SweepTarget(
                           key: ValueKey<String>(e.path),
-                          entry: e,
-                          selected: selecting ? sel.ids.contains(e.path) : null,
-                          pinned: pins.contains(e.path),
-                          onTap: selecting
-                              ? () => ref
-                                    .read(selectionProvider.notifier)
-                                    .toggle(e.path)
-                              : () => openEntry(
-                                  context,
-                                  ref,
-                                  e,
-                                  shown,
-                                  onShow: _reveal,
-                                ),
-                          onLongPress: () => _startSelecting(e.path),
-                          onMore: () => showEntryActions(context, ref, e),
+                          id: e.path,
+                          child: FileTile(
+                            entry: e,
+                            selected: selecting
+                                ? sel.ids.contains(e.path)
+                                : null,
+                            pinned: pins.contains(e.path),
+                            onTap: selecting
+                                ? () => ref
+                                      .read(selectionProvider.notifier)
+                                      .toggle(e.path)
+                                : () => openEntry(
+                                    context,
+                                    ref,
+                                    e,
+                                    shown,
+                                    onShow: _reveal,
+                                  ),
+                            onLongPress: () => _startSelecting(e.path),
+                            onMore: () => showEntryActions(context, ref, e),
+                          ),
                         );
                         return widget.animateIn
                             ? SlideUpIn(index: i ~/ columns, child: tile)
@@ -707,8 +664,8 @@ class _FolderBodyState extends ConsumerState<FolderBody> {
                   final Widget row = InsetGroupItem(
                     first: i == 0,
                     last: i == rows.length - 1,
-                    child: MetaData(
-                      metaData: _RowTag(e.path),
+                    child: SweepTarget(
+                      id: e.path,
                       child: FileRow(
                         key: ValueKey<String>(e.path),
                         entry: e,
@@ -726,8 +683,9 @@ class _FolderBodyState extends ConsumerState<FolderBody> {
                                 onShow: _reveal,
                               ),
                         onLongPress: () => _startSelecting(e.path),
-                        onSweepStart: (_) => _sweepStart(e.path),
-                        onSweepUpdate: _sweepUpdate,
+                        onSweepStart: (_) => _sweep.currentState?.begin(e.path),
+                        onSweepUpdate: (Offset g) =>
+                            _sweep.currentState?.move(g),
                         onMore: () => showEntryActions(context, ref, e),
                         onDelete: () => deleteEntry(context, ref, e),
                       ),
@@ -750,12 +708,18 @@ class _FolderBodyState extends ConsumerState<FolderBody> {
         // The Files tab's own list stays plain; a folder opened from it
         // can run to hundreds of comics.
         final bool root = dir == ref.watch(storageRootProvider).value;
+        final Widget swept = SweepSelect(
+          key: _sweep,
+          active: selecting,
+          order: _shown,
+          child: scroll,
+        );
         return EntranceScope(
           child: root
-              ? scroll
+              ? swept
               : Stack(
                   children: <Widget>[
-                    Positioned.fill(child: scroll),
+                    Positioned.fill(child: swept),
                     Positioned(
                       top: MediaQuery.paddingOf(context).top + kBarHeight,
                       right: 0,
@@ -842,12 +806,6 @@ class _RowPresenceState extends State<_RowPresence>
       ),
     );
   }
-}
-
-/// Marks a row for the sweep's hit test.
-class _RowTag {
-  const _RowTag(this.path);
-  final String path;
 }
 
 class _RowsSkeleton extends StatelessWidget {

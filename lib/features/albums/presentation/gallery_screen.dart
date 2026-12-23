@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/selection/sweep_select.dart';
+import '../../../core/selection/selection.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/media/media_repository.dart';
 import '../../../core/media/reading_progress.dart';
@@ -166,26 +168,32 @@ class GalleryScreen extends ConsumerWidget {
                 ),
             ];
             return EntranceScope(
-              child: CustomScrollView(
-                slivers: <Widget>[
-                  SliverToBoxAdapter(child: header),
-                  if (shown != null)
-                    SliverToBoxAdapter(
-                      child: shelved.isEmpty
-                          ? SeriesContinue(series: shown, chapters: albums)
-                          : _ShelfContinue(shelf: folder!, series: shelved),
+              child: SweepSelect(
+                active: ref
+                    .watch(selectionProvider)
+                    .isActiveFor(albumsSelectionOwner),
+                order: <String>[for (final Album a in albums) a.id],
+                child: CustomScrollView(
+                  slivers: <Widget>[
+                    SliverToBoxAdapter(child: header),
+                    if (shown != null)
+                      SliverToBoxAdapter(
+                        child: shelved.isEmpty
+                            ? SeriesContinue(series: shown, chapters: albums)
+                            : _ShelfContinue(shelf: folder!, series: shelved),
+                      ),
+                    const SliverToBoxAdapter(
+                      child: SizedBox(height: AppSpacing.sm),
                     ),
-                  const SliverToBoxAdapter(
-                    child: SizedBox(height: AppSpacing.sm),
-                  ),
-                  AlbumGrid(
-                    tiles: <Widget>[
-                      for (final (int i, Widget t) in tiles.indexed)
-                        SlideUpIn(index: i ~/ columns, child: t),
-                    ],
-                  ),
-                  SliverToBoxAdapter(child: SizedBox(height: bottom)),
-                ],
+                    AlbumGrid(
+                      tiles: <Widget>[
+                        for (final (int i, Widget t) in tiles.indexed)
+                          SlideUpIn(index: i ~/ columns, child: t),
+                      ],
+                    ),
+                    SliverToBoxAdapter(child: SizedBox(height: bottom)),
+                  ],
+                ),
               ),
             );
           },

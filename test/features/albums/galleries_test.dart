@@ -5,6 +5,7 @@ import 'package:fotos/app/app.dart';
 import 'package:fotos/core/media/empty_albums.dart';
 import 'package:fotos/core/media/media_providers.dart';
 import 'package:fotos/core/media/media_repository.dart';
+import 'package:fotos/core/selection/selection.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
 import 'package:fotos/features/albums/data/galleries.dart';
 import 'package:fotos/features/albums/presentation/album_tiles.dart';
@@ -13,6 +14,7 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import '../../support/fake_media_repository.dart';
+import '../../support/hold_and_drag.dart';
 
 Album _album(String id, String name) => Album(
   id: id,
@@ -40,6 +42,19 @@ class _OneGallery extends GalleriesNotifier {
       id: '${galleryIdPrefix}1',
       name: 'Clips',
       albumIds: <String>['2', '1'],
+      order: AlbumsOrder(AlbumsOrderBy.name),
+    ),
+  ];
+}
+
+/// "Clips" holding all three albums, for a drag across them.
+class _FullGallery extends GalleriesNotifier {
+  @override
+  Future<List<Gallery>> build() async => const <Gallery>[
+    Gallery(
+      id: '${galleryIdPrefix}1',
+      name: 'Clips',
+      albumIds: <String>['1', '2', '3'],
       order: AlbumsOrder(AlbumsOrderBy.name),
     ),
   ];
@@ -152,5 +167,47 @@ void main() {
     ];
     expect(inside, <String>['CVR clips', 'gaming clips']);
     expect(find.text('Download'), findsNothing);
+  });
+
+  testWidgets('inside a gallery, holding an album while selecting and '
+      'dragging selects every album passed', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          mediaRepositoryProvider.overrideWithValue(FakeMediaRepository()),
+          albumsProvider.overrideWith(
+            (Ref ref) async => <Album>[
+              _album('1', 'Alpha'),
+              _album('2', 'Bravo'),
+              _album('3', 'Charlie'),
+            ],
+          ),
+          emptyAlbumsProvider.overrideWith(_NoEmpty.new),
+          albumPrefsProvider.overrideWith(_NoPrefs.new),
+          galleriesProvider.overrideWith(_FullGallery.new),
+        ],
+        child: const FotosApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Albums').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(GalleryTile));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Alpha'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Select').last);
+    await tester.pumpAndSettle();
+    await holdAndDrag(tester, find.text('Bravo'), find.text('Charlie'));
+
+    final ProviderContainer c = ProviderScope.containerOf(
+      tester.element(find.byType(FotosApp)),
+    );
+    expect(c.read(selectionProvider).ids, <String>{'1', '2', '3'});
   });
 }

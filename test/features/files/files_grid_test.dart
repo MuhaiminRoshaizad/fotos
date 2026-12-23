@@ -13,6 +13,8 @@ import 'package:fotos/features/files/presentation/files_selection.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import '../../support/hold_and_drag.dart';
+
 FileEntry _entry(String name, {bool folder = false}) => FileEntry(
   path: '/root/$name',
   name: name,
@@ -135,6 +137,24 @@ void main() {
     await tester.tap(find.text('chapter-2.zip'));
     await tester.pumpAndSettle();
     expect(c.read(selectionProvider).ids, hasLength(2));
+  });
+
+  testWidgets('in the grid, holding a tile while selecting and dragging '
+      'selects every tile passed', (WidgetTester tester) async {
+    final ProviderContainer c = await open(tester);
+    await chooseFromMenu(tester, 'Show as grid');
+    await tester.pumpAndSettle();
+    await tester.longPress(find.text('chapter-1.zip'));
+    await tester.pumpAndSettle();
+
+    await holdAndDrag(
+      tester,
+      find.text('chapter-2.zip'),
+      find.text('chapter-4.zip'),
+    );
+    expect(c.read(selectionProvider).ids, <String>{
+      for (int i = 1; i <= 4; i++) '/root/chapter-$i.zip',
+    });
   });
 
   testWidgets('tiles keep their shape at a large text size', (
