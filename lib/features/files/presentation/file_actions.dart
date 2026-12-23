@@ -322,14 +322,24 @@ Future<void> showEntryActions(
         onAction: () => router?.push(galleryLocation(made)),
       );
     case 'hide':
-      await ref.read(hiddenFoldersProvider.notifier).toggle(entry.path);
+      // One tap takes thousands of pictures out of Photos, and the folder
+      // is hard to find again, so it can be undone.
+      final HiddenFoldersNotifier folders = ref.read(
+        hiddenFoldersProvider.notifier,
+      );
+      final List<String> before = await ref.read(hiddenFoldersProvider.future);
+      await folders.toggle(entry.path);
       say(
         hidden
             ? '${entry.name} is back in Photos'
             : '${entry.name} is hidden from Photos',
+        actionLabel: 'Undo',
+        onAction: () => folders.restore(before),
       );
     case 'tab':
-      await ref.read(filesTabPinsProvider.notifier).toggle(entry.path);
+      final FilesTabPinsNotifier pins = ref.read(filesTabPinsProvider.notifier);
+      final List<String> before = await ref.read(filesTabPinsProvider.future);
+      await pins.toggle(entry.path);
       say(
         onTab
             ? (onFilesTab
@@ -338,6 +348,9 @@ Future<void> showEntryActions(
             : (onFilesTab
                   ? 'Pinned ${entry.name}'
                   : 'Added ${entry.name} to the Files tab'),
+        // Adding it back by hand means finding it at its depth again.
+        actionLabel: onTab ? 'Undo' : null,
+        onAction: onTab ? () => pins.restore(before) : null,
       );
     case 'rename':
       await _rename(context, ref, entry);

@@ -35,6 +35,9 @@ abstract class PathListNotifier extends AsyncNotifier<List<String>> {
     );
   }
 
+  /// Puts the list back to [before], for Undo.
+  Future<void> restore(List<String> before) => _save(before);
+
   /// Keeps the paths of things renamed or moved ([moves], old path to new):
   /// their own, and those of anything inside a moved folder.
   Future<void> follow(Map<String, String> moves) async {

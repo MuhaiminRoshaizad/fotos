@@ -27,6 +27,7 @@ import '../../../core/widgets/inset_group.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
 import '../../../core/widgets/search_field.dart';
 import '../../../core/widgets/swipe_actions.dart';
+import '../../../core/widgets/toast.dart';
 import '../data/files_repository.dart';
 import '../domain/file_entry.dart';
 import 'file_actions.dart';
@@ -149,6 +150,24 @@ class _FilesScreenState extends ConsumerState<FilesScreen> {
 class _PinnedGroup extends ConsumerWidget {
   const _PinnedGroup();
 
+  /// Takes [e] off the tab with Undo: pinning it again means finding it
+  /// wherever it sits.
+  Future<void> _unpin(BuildContext context, WidgetRef ref, FileEntry e) async {
+    // With the last pin gone this group leaves, and the toast must not.
+    final OverlayState overlay = Overlay.of(context, rootOverlay: true);
+    final FilesTabPinsNotifier pins = ref.read(filesTabPinsProvider.notifier);
+    final List<String> before = await ref.read(filesTabPinsProvider.future);
+    await pins.toggle(e.path);
+    if (!overlay.mounted) return;
+    showToast(
+      overlay.context,
+      'Unpinned ${e.name}',
+      actionLabel: 'Undo',
+      onAction: () => pins.restore(before),
+      overlay: overlay,
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme cs = Theme.of(context).colorScheme;
@@ -178,8 +197,7 @@ class _PinnedGroup extends ConsumerWidget {
               SwipeAction(
                 icon: CupertinoIcons.pin_slash,
                 label: 'Remove',
-                onTap: () =>
-                    ref.read(filesTabPinsProvider.notifier).toggle(e.path),
+                onTap: () => _unpin(context, ref, e),
               ),
             ],
             // Opaque, or the Unpin action behind the row shows through.

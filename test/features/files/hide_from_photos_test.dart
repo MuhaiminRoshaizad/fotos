@@ -69,14 +69,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(c.read(hiddenFoldersProvider).value, <String>['/root/comics']);
     expect(find.text('comics is hidden from Photos'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 4));
+    // With its Undo the toast stays 5 s, over the More button.
+    await tester.pumpAndSettle(const Duration(seconds: 6));
 
     await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Show in Photos'));
     await tester.pumpAndSettle();
     expect(c.read(hiddenFoldersProvider).value, isEmpty);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+  });
+
+  testWidgets('hiding a folder can be undone from its toast', (
+    WidgetTester tester,
+  ) async {
+    final FileEntry comics = _entry('/root/comics', FileKind.folder);
+    final ProviderContainer c = await menuFor(tester, comics);
+    await tester.tap(find.text('Hide from Photos'));
+    await tester.pumpAndSettle();
+    expect(c.read(hiddenFoldersProvider).value, <String>['/root/comics']);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(c.read(hiddenFoldersProvider).value, isEmpty);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
+  });
+
+  testWidgets('removing a folder from the Files tab can be undone', (
+    WidgetTester tester,
+  ) async {
+    final FileEntry comics = _entry('/root/comics/album', FileKind.folder);
+    final ProviderContainer c = await menuFor(tester, comics);
+    await tester.tap(find.text('Add to Files tab'));
+    await tester.pumpAndSettle();
+    // Adding needs no Undo; it is one tap to take off again.
+    expect(find.text('Undo'), findsNothing);
     await tester.pumpAndSettle(const Duration(seconds: 4));
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove from Files tab'));
+    await tester.pumpAndSettle();
+    expect(c.read(filesTabPinsProvider).value, isEmpty);
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(c.read(filesTabPinsProvider).value, <String>['/root/comics/album']);
+    await tester.pumpAndSettle(const Duration(seconds: 6));
   });
 
   testWidgets('a file has no Hide from Photos', (WidgetTester tester) async {
