@@ -242,9 +242,18 @@ Future<Album?> runAlbumOption(
       if (inside == null) {
         await addAlbumToGallery(context, ref, album);
       } else {
-        await ref.read(galleriesProvider.notifier).remove(album.id);
+        final GalleriesNotifier galleries = ref.read(
+          galleriesProvider.notifier,
+        );
+        final List<Gallery> before = await ref.read(galleriesProvider.future);
+        await galleries.remove(album.id);
         if (context.mounted) {
-          showToast(context, 'Removed ${album.name} from ${inside.name}');
+          showToast(
+            context,
+            'Removed ${album.name} from ${inside.name}',
+            actionLabel: 'Undo',
+            onAction: () => galleries.restore(before),
+          );
         }
       }
     case AlbumOption.cover:

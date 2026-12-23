@@ -11,6 +11,7 @@ import '../haptics/app_haptics.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/toast.dart';
 import 'media_providers.dart';
+import 'media_repository.dart';
 import '../platform/native_channel.dart';
 
 /// The edits offered both in the viewer and on the selection bar, so each
@@ -47,18 +48,31 @@ class MediaActions {
     List<AssetEntity> items,
     bool favourite,
   ) async {
-    final bool ok = await _ref
-        .read(mediaRepositoryProvider)
-        .setFavourite(items, favourite);
+    final MediaRepository repo = _ref.read(mediaRepositoryProvider);
+    // Only these change, so only these go back on Undo.
+    final List<AssetEntity> changed = items
+        .where((AssetEntity e) => e.isFavorite != favourite)
+        .toList();
+    final bool ok = await repo.setFavourite(items, favourite);
     if (ok && favourite) AppHaptics.light();
     _refresh();
     if (context.mounted && items.length > 1) {
+      // Select all and the heart can empty Favourites in one tap.
+      final bool undoable = ok && changed.isNotEmpty;
       showToast(
         context,
         ok
             ? '${favourite ? 'Added' : 'Removed'} ${Fmt.count(items.length, 'item')} '
                   '${favourite ? 'to' : 'from'} Favourites'
             : 'Favourites weren\'t changed.',
+        failed: !ok,
+        actionLabel: undoable ? 'Undo' : null,
+        onAction: undoable
+            ? () async {
+                await repo.setFavourite(changed, !favourite);
+                _refresh();
+              }
+            : null,
       );
     }
     return ok;

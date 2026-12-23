@@ -93,14 +93,18 @@ List<SelectionAction> albumSelectionActions(WidgetRef ref) {
           showToast(context, 'None of these is in a gallery.', failed: true);
           return;
         }
+        final GalleriesNotifier notifier = ref.read(galleriesProvider.notifier);
         for (final Album a in inGalleries) {
-          await ref.read(galleriesProvider.notifier).remove(a.id);
+          await notifier.remove(a.id);
         }
         if (context.mounted) {
           showToast(
             context,
             'Took ${Fmt.count(inGalleries.length, 'album')} out of '
             '${inGalleries.length == 1 ? 'its gallery' : 'their galleries'}',
+            // Putting each one back by hand means finding its gallery.
+            actionLabel: 'Undo',
+            onAction: () => notifier.restore(galleries),
           );
         }
         done();

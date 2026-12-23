@@ -320,6 +320,9 @@ class GalleriesNotifier extends AsyncNotifier<List<Gallery>> {
           : g,
   ]);
 
+  /// Puts the galleries back to [before], for Undo.
+  Future<void> restore(List<Gallery> before) => _save(before);
+
   /// Takes [albumId] out of whichever gallery holds it.
   Future<void> remove(String albumId) =>
       _save(_without(_now, <String>[albumId]));
