@@ -12,6 +12,7 @@ import '../../../core/format/formatters.dart';
 import '../../../core/media/media_actions.dart';
 import '../../../core/media/media_providers.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/dialogs.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/entrance.dart';
 import '../../../core/widgets/large_title_scaffold.dart';
@@ -176,8 +177,23 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
     required bool keepTakeout,
     required bool removePhone,
   }) async {
-    setState(() => _busy = true);
     final ReviewItem item = widget.item;
+    final bool paired = item.phoneId != null;
+    // With no copy on the phone, discarding deletes the only one fotos
+    // holds, for good.
+    if (!keepTakeout && !paired) {
+      final bool ok = await confirmAction(
+        context,
+        title: 'Discard ${item.name}?',
+        message: item.reason == ReviewReason.motion
+            ? 'This video is deleted for good. The photo it came from '
+                  'still has it as its moving part.'
+            : 'It is deleted for good and can\'t be imported later.',
+        confirmLabel: 'Discard',
+      );
+      if (!ok || !mounted) return;
+    }
+    setState(() => _busy = true);
     final AssetEntity? phone = await _phone;
     if (removePhone && phone != null) {
       if (!mounted) return;
@@ -201,7 +217,14 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
     ref.invalidate(libraryProvider);
     ref.invalidate(albumsProvider);
     if (mounted && !removePhone) {
-      showToast(context, keepTakeout ? 'Kept both' : 'Kept the phone\'s copy');
+      showToast(
+        context,
+        paired
+            ? (keepTakeout ? 'Kept both' : 'Kept the phone\'s copy')
+            : (keepTakeout
+                  ? 'Imported ${item.name}'
+                  : 'Discarded ${item.name}'),
+      );
     }
   }
 
