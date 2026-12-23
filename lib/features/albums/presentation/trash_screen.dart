@@ -10,6 +10,7 @@ import '../../../core/media/grid_skeleton.dart';
 import '../../../core/media/grouping.dart';
 import '../../../core/media/media_actions.dart';
 import '../../../core/media/media_providers.dart';
+import '../../../core/media/media_repository.dart';
 import '../../../core/platform/native_channel.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -135,19 +136,50 @@ class TrashScreen extends ConsumerWidget {
     isTrashed: true,
   );
 
+  /// Puts [items] back where they were deleted from, with Undo. Restoring
+  /// several asks first: Android does it without a word once fotos has All
+  /// files access, and undoing it by hand means deleting each one again.
   Future<void> _restore(
     BuildContext context,
     WidgetRef ref,
     List<TrashedItem> items,
   ) async {
-    final List<String> back = await ref
-        .read(mediaRepositoryProvider)
-        .restoreFromTrash(items.map(_entity).toList());
-    ref.invalidate(trashProvider);
-    ref.invalidate(libraryProvider);
-    ref.invalidate(albumsProvider);
+    if (items.length > 1) {
+      final bool ok = await confirmAction(
+        context,
+        title: 'Restore ${Fmt.count(items.length, 'item')}?',
+        message:
+            'They go back to the albums they were deleted from and leave '
+            'Recently deleted.',
+        confirmLabel: 'Restore all',
+        destructive: false,
+      );
+      if (!ok || !context.mounted) return;
+    }
+    // Undo can run after this page has closed, when ref is gone.
+    final ProviderContainer container = ProviderScope.containerOf(context);
+    void refresh() {
+      container.invalidate(trashProvider);
+      container.invalidate(libraryProvider);
+      container.invalidate(albumsProvider);
+    }
+
+    final MediaRepository repo = ref.read(mediaRepositoryProvider);
+    final List<AssetEntity> all = items.map(_entity).toList();
+    final List<String> back = await repo.restoreFromTrash(all);
+    refresh();
     if (context.mounted && back.isNotEmpty) {
-      showToast(context, 'Restored ${Fmt.count(back.length, 'item')}');
+      showToast(
+        context,
+        'Restored ${Fmt.count(back.length, 'item')}',
+        actionLabel: 'Undo',
+        onAction: () async {
+          await repo.moveToTrash(
+            all.where((AssetEntity e) => back.contains(e.id)).toList(),
+          );
+          refresh();
+        },
+      );
     }
   }
 
