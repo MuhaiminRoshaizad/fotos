@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:photo_manager/photo_manager.dart';
@@ -202,11 +203,21 @@ class PhotoManagerRepository implements MediaRepository {
   Future<String?> folderOf(Album album) => album.path.relativePathAsync;
 
   @override
-  Future<bool> moveTo(List<AssetEntity> items, String relativePath) =>
-      PhotoManager.editor.android.moveAssetsToPath(
-        entities: items,
+  Future<bool> moveTo(List<AssetEntity> items, String relativePath) async {
+    // photo_manager names every item in one write request, which Android
+    // 16 refuses past its limit.
+    for (int i = 0; i < items.length; i += NativeChannel.requestLimit) {
+      final bool ok = await PhotoManager.editor.android.moveAssetsToPath(
+        entities: items.sublist(
+          i,
+          min(i + NativeChannel.requestLimit, items.length),
+        ),
         targetPath: relativePath,
       );
+      if (!ok) return false;
+    }
+    return true;
+  }
 
   @override
   Future<int> copyTo(List<AssetEntity> items, String relativePath) async {

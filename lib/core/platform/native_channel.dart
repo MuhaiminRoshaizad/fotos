@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,42 +154,74 @@ class NativeChannel {
 
   // ---- MediaStore requests the user confirms once per batch -------------
 
-  /// One system confirmation for the whole batch. True if the user agreed.
+  /// Android 16 refuses a trash, favourite or delete request naming more
+  /// than this many items, so a bigger selection goes in several.
+  static const int requestLimit = 2000;
+
+  /// One system confirmation per [requestLimit] items. True if the user
+  /// agreed to every batch.
   Future<bool> favourite(
     List<String> ids,
     List<bool> videos, {
     required bool value,
-  }) async =>
-      (await _channel.invokeMethod<bool>('favourite', <String, Object>{
-        'ids': ids,
-        'videos': videos,
-        'value': value,
-      })) ??
-      false;
+  }) async {
+    for (int i = 0; i < ids.length; i += requestLimit) {
+      final int end = min(i + requestLimit, ids.length);
+      final bool ok =
+          await _channel.invokeMethod<bool>('favourite', <String, Object>{
+            'ids': ids.sublist(i, end),
+            'videos': videos.sublist(i, end),
+            'value': value,
+          }) ??
+          false;
+      if (!ok) return false;
+    }
+    return true;
+  }
 
-  /// Moves to Android's trash, or back out with [value] false, in one
-  /// request. Returns the ids that left (or came back to) the library,
-  /// rows whose file was already gone included; empty if the user
-  /// declined.
+  /// Moves to Android's trash, or back out with [value] false, a batch at
+  /// a time. Returns the ids that left (or came back to) the library,
+  /// rows whose file was already gone included. Stops at the first batch
+  /// the user declines, keeping what the batches before it did.
   Future<List<String>> setTrashed(
     List<String> ids,
     List<bool> videos, {
     required bool value,
-  }) async =>
-      (await _channel.invokeListMethod<String>('setTrashed', <String, Object>{
-        'ids': ids,
-        'videos': videos,
-        'value': value,
-      })) ??
-      <String>[];
+  }) async {
+    final List<String> done = <String>[];
+    for (int i = 0; i < ids.length; i += requestLimit) {
+      final int end = min(i + requestLimit, ids.length);
+      final List<String> batch =
+          await _channel.invokeListMethod<String>(
+            'setTrashed',
+            <String, Object>{
+              'ids': ids.sublist(i, end),
+              'videos': videos.sublist(i, end),
+              'value': value,
+            },
+          ) ??
+          <String>[];
+      done.addAll(batch);
+      if (batch.isEmpty) break;
+    }
+    return done;
+  }
 
-  /// Deletes for good, trashed items included. True if the user agreed.
-  Future<bool> deleteForever(List<String> ids, List<bool> videos) async =>
-      (await _channel.invokeMethod<bool>('deleteForever', <String, Object>{
-        'ids': ids,
-        'videos': videos,
-      })) ??
-      false;
+  /// Deletes for good, trashed items included, a batch at a time. True if
+  /// the user agreed to every batch.
+  Future<bool> deleteForever(List<String> ids, List<bool> videos) async {
+    for (int i = 0; i < ids.length; i += requestLimit) {
+      final int end = min(i + requestLimit, ids.length);
+      final bool ok =
+          await _channel.invokeMethod<bool>('deleteForever', <String, Object>{
+            'ids': ids.sublist(i, end),
+            'videos': videos.sublist(i, end),
+          }) ??
+          false;
+      if (!ok) return false;
+    }
+    return true;
+  }
 
   // ---- Files tab ----------------------------------------------------------
 
