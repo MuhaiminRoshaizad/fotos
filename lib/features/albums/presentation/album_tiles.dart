@@ -68,12 +68,19 @@ class AlbumGrid extends StatelessWidget {
   }
 }
 
-/// The album's cover: the one picked for it, or its newest item. A picked
-/// cover that has since been deleted falls back to the newest item.
+/// The album's cover: the one picked for it, else its newest item, or for a
+/// chapter on a shelf its first page. A picked cover that has since been
+/// deleted falls back to the same.
 AssetEntity? albumCover(WidgetRef ref, Album album, AlbumPrefs prefs) {
   final String? id = prefs.covers[album.id];
-  if (id == null) return album.cover;
-  return ref.watch(assetByIdProvider(id)).value ?? album.cover;
+  final AssetEntity? picked = id == null
+      ? null
+      : ref.watch(assetByIdProvider(id)).value;
+  if (picked != null) return picked;
+  if (!onShelf(ref.watch(shelvesProvider), album)) return album.cover;
+  // Empty while page 1 loads, so the final page never flashes up before
+  // the cover fades in.
+  return ref.watch(chapterCoverProvider(album.id)).value;
 }
 
 // Covers decode from the file. Android's stored thumbnails

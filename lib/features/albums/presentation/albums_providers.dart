@@ -76,6 +76,20 @@ final sortedAlbumItemsProvider = FutureProvider.autoDispose
       );
     });
 
+/// A chapter's cover: its first picture in page order, the page the reader
+/// opens on. Its newest file is no use: pages from a ZIP carry no date
+/// taken, so the newest is whichever Android added last, the final page.
+final chapterCoverProvider = FutureProvider.autoDispose
+    .family<AssetEntity?, String>((Ref ref, String id) async {
+      final List<AssetEntity> pages = await ref.watch(
+        sortedAlbumItemsProvider(id).future,
+      );
+      for (final AssetEntity e in pages) {
+        if (e.type != AssetType.video) return e;
+      }
+      return null;
+    });
+
 /// Android's trash, soonest to expire first.
 final trashProvider = FutureProvider.autoDispose<List<TrashedItem>>((
   Ref ref,

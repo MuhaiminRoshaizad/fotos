@@ -10,6 +10,7 @@ import 'package:fotos/core/media/reading_progress.dart';
 import 'package:fotos/features/albums/data/album_prefs.dart';
 import 'package:fotos/features/albums/data/galleries.dart';
 import 'package:fotos/features/albums/presentation/album_tiles.dart';
+import 'package:fotos/features/albums/presentation/albums_providers.dart';
 import 'package:fotos/features/viewer/presentation/viewer_screen.dart';
 import 'package:photo_manager/photo_manager.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -292,5 +293,99 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ViewerScreen), findsNothing);
     expect(backTo(), 'Berserk');
+  });
+
+  testWidgets('a chapter is covered by its first page by name, not its '
+      'newest file, unless a cover was picked; other albums keep their '
+      'newest item', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // Extracted pages carry no date taken, so the newest file is the one
+    // Android added last: the final page. That is what each album's own
+    // cover is here, as on the phone.
+    Album album(String id, String rel) => Album(
+      id: id,
+      name: rel.split('/').last,
+      count: 10,
+      path: AssetPathEntity(id: id, name: rel.split('/').last),
+      cover: AssetEntity(
+        id: 'newest$id',
+        typeInt: 1,
+        width: 1,
+        height: 1,
+        relativePath: '$rel/',
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        retry: (_, _) => null,
+        overrides: [
+          mediaRepositoryProvider.overrideWithValue(
+            FakeMediaRepository(
+              items: <AssetEntity>[
+                for (int i = 10; i >= 1; i--)
+                  AssetEntity(
+                    id: 'p$i',
+                    typeInt: 1,
+                    width: 1,
+                    height: 1,
+                    title: '${'$i'.padLeft(3, '0')}.png',
+                  ),
+              ],
+            ),
+          ),
+          albumsProvider.overrideWith(
+            (Ref ref) async => <Album>[
+              album('1', 'comics/album/Haikyuu/Ch 001'),
+              album('2', 'comics/album/Haikyuu/Ch 002'),
+              album('6', 'DCIM/Camera'),
+            ],
+          ),
+          assetByIdProvider.overrideWith(
+            (Ref ref, String id) async =>
+                AssetEntity(id: id, typeInt: 1, width: 1, height: 1),
+          ),
+          emptyAlbumsProvider.overrideWith(_NoEmpty.new),
+          galleriesProvider.overrideWith(_Shelf.new),
+        ],
+        child: const FotosApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final ProviderContainer c = ProviderScope.containerOf(
+      tester.element(find.byType(FotosApp)),
+    );
+    c.listen(albumPrefsProvider, (_, _) {});
+    await c.read(albumPrefsProvider.future);
+    await c.read(albumPrefsProvider.notifier).setCover('2', 'p5');
+    Finder cover(String id) => find.byKey(ValueKey<String>(id));
+
+    await tester.tap(find.bySemanticsLabel('Albums').last);
+    await tester.pumpAndSettle();
+    expect(cover('newest6'), findsWidgets);
+    expect(cover('newest1'), findsNothing);
+
+    await tester.tap(find.byType(GalleryTile));
+    await tester.pumpAndSettle();
+    expect(
+      find.descendant(of: find.byType(SeriesTile), matching: cover('p1')),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Haikyuu'));
+    await tester.pumpAndSettle();
+    Finder tile(String name) =>
+        find.ancestor(of: find.text(name), matching: find.byType(AlbumTile));
+    expect(
+      find.descendant(of: tile('Ch 001'), matching: cover('p1')),
+      findsWidgets,
+    );
+    expect(
+      find.descendant(of: tile('Ch 002'), matching: cover('p5')),
+      findsWidgets,
+    );
+    expect(cover('newest1'), findsNothing);
+    expect(cover('p10'), findsNothing);
   });
 }
