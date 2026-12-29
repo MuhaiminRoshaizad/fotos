@@ -18,6 +18,7 @@ import '../../../core/video/strip_tiles.dart';
 import '../../../core/video/video_frames.dart';
 import '../../../core/video/video_session.dart';
 import '../../../core/widgets/viewer_glass.dart';
+import 'skip_taps.dart';
 import 'viewer_metrics.dart';
 
 /// One video in the viewer.
@@ -58,9 +59,11 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   bool _fast = false;
   bool _scrubbing = false;
   bool _wasPlaying = false;
-  int _streakSide = 0;
-  int _streakCount = 0;
-  DateTime _streakAt = DateTime(0);
+  late final SkipTaps _taps = SkipTaps(
+    onSkip: _skip,
+    onPlayToggle: _togglePlay,
+    onSingleTap: () => widget.onTap(),
+  );
   Timer? _seekBadge;
   bool _opened = false;
   Animation<double>? _routeIn;
@@ -138,6 +141,7 @@ class _VideoPageState extends ConsumerState<VideoPage> {
   @override
   void dispose() {
     _seekBadge?.cancel();
+    _taps.dispose();
     _routeIn?.removeStatusListener(_onRouteIn);
     _session
       ..removeListener(_tick)
@@ -151,22 +155,15 @@ class _VideoPageState extends ConsumerState<VideoPage> {
     return 0;
   }
 
-  void _seek(int side) {
+  void _skip(int side) {
     if (_session.controller == null) return;
-    final DateTime now = DateTime.now();
-    if (side != _streakSide || now.difference(_streakAt).inMilliseconds > 700) {
-      _streakCount = 0;
-    }
-    _streakSide = side;
-    _streakCount++;
-    _streakAt = now;
     // Count from the last target, so quick taps add up instead of all
     // starting from the position the player has yet to leave.
     _session.seekTo(_session.position + Duration(seconds: 10 * side));
     AppHaptics.light();
     _seekBadge?.cancel();
-    _seekBadge = Timer(const Duration(milliseconds: 700), () {
-      if (mounted) setState(() => _streakSide = 0);
+    _seekBadge = Timer(SkipTaps.streakWindow, () {
+      if (mounted) setState(() {});
     });
     setState(() {});
   }
@@ -222,19 +219,10 @@ class _VideoPageState extends ConsumerState<VideoPage> {
             Positioned.fill(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (TapUpDetails d) {
-                  final int side = _side(d.localPosition.dx, box.maxWidth);
-                  final bool streak =
-                      side != 0 &&
-                      side == _streakSide &&
-                      DateTime.now().difference(_streakAt).inMilliseconds < 700;
-                  streak ? _seek(side) : widget.onTap();
-                },
-                onDoubleTapDown: (TapDownDetails d) {
-                  final int side = _side(d.localPosition.dx, box.maxWidth);
-                  side == 0 ? _togglePlay() : _seek(side);
-                },
-                onDoubleTap: () {},
+                // Taps are counted by hand: Flutter's double-tap detector
+                // would hold every other tap of a fast streak.
+                onTapUp: (TapUpDetails d) =>
+                    _taps.tap(_side(d.localPosition.dx, box.maxWidth)),
                 onLongPressStart: (_) {
                   if (c == null) return;
                   _wasPlaying = c.value.isPlaying;
@@ -261,8 +249,8 @@ class _VideoPageState extends ConsumerState<VideoPage> {
                         onZoomed: widget.onZoomed,
                         child: Center(child: picture),
                       ),
-                    if (_streakSide != 0)
-                      _SeekBadge(side: _streakSide, count: _streakCount),
+                    if (_taps.side != 0)
+                      _SeekBadge(side: _taps.side, count: _taps.count),
                     if (_fast)
                       const Positioned(
                         top: 96,
